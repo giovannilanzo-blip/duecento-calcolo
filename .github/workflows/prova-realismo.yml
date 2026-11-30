@@ -1,0 +1,53 @@
+name: prova-realismo
+# Prova di realismo sul volo su Termini (30/11): trame fotografiche Poly Haven a 1K sui materiali procedurali,
+# resa a 1920x1080 di tre fotogrammi in Eevee e in Cycles (CPU, pochi campioni, OpenImageDenoise), con i tempi.
+on:
+  workflow_dispatch:
+    inputs:
+      fotogrammi: {description: "fotogrammi", default: "15,300,540"}
+      campioni: {description: "campioni Cycles", default: "32"}
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        motore: [EEVEE, CYCLES]
+    env:
+      PYTHONUNBUFFERED: "1"
+      TE_GEO: reale
+      TE_VARIANTE: T12
+      T12_ORBITA: "1"
+      T12_OFF: "35"
+      T12_BACK: "120"
+      T12_Z0: "99"
+      T12_ZS: "200"
+      T12_EST: "30"
+      TE_ZOOM_T0: "15"
+      TE_ZOOM_T1: "20"
+      TE_ZOOM_F: "50"
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: prova-realismo}
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+      - name: Resa
+        run: |
+          mkdir -p out; nproc
+          export PR_TS=$PWD/termini/scripts PR_SAMPLES=${{ inputs.campioni }}
+          time xvfb-run -a -s "-screen 0 1920x1080x24" blender/blender -b -t 0 termini/termini_volo2.blend -P termini/scripts/prova_realismo.py -- --motore ${{ matrix.motore }} --fotogrammi ${{ inputs.fotogrammi }} --out $PWD/out 2>&1 | grep -E "MATERIALI|RESO|FATTO|Error|Traceback|rror:" | tail -40
+          ls out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "realismo-${{ matrix.motore }}", path: out, retention-days: 5}
