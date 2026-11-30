@@ -110,6 +110,14 @@ def main():
             p = os.path.join(out, '%s_%s_d%d.png' % (nome, fz, k))
             rendi(sc, p)
             info['viste'].append({'file': os.path.basename(p), 'fazione': fz, 'gradi': gradi, 'piede_z': round(zmin, 4)})
+        # dettaglio a scala doppia, di fronte e di profilo, solo per la prima fazione
+        if fz == fazioni[0]:
+            rx, ry = sc.render.resolution_x, sc.render.resolution_y
+            sc.render.resolution_x, sc.render.resolution_y = rx * 2, ry * 2
+            for gradi in (0, 90):
+                inquadra(cam, sole, rot0, math.radians(gradi), Vector((0.0, 0.0, 0.62)))
+                rendi(sc, os.path.join(out, '%s_%s_dettaglio%d.png' % (nome, fz, gradi)))
+            sc.render.resolution_x, sc.render.resolution_y = rx, ry
         # cammino: quattro fasi di un ciclo, viste di tre quarti; solo per la prima fazione
         if fz == fazioni[0] and mov and os.path.exists(os.path.join(mov, CAMMINO[nome])):
             prima = set(bpy.data.objects.keys())
@@ -118,6 +126,10 @@ def main():
             T = clip.duration
             for k in range(4):
                 M = rt.solve(T * k / 4.0)
+                rt.apply(M); bpy.context.view_layer.update()
+                # piede d'appoggio sul suolo: il bacino scende (o sale) finche' il piede piu' basso torna alla quota del riposo
+                dz = piede_minimo(fig) - zmin
+                M = rt.solve(T * k / 4.0, root_off=Vector((0.0, 0.0, -dz)))
                 rt.apply(M); bpy.context.view_layer.update()
                 pv = M['pelvis'].translation
                 inquadra(cam, sole, rot0, math.radians(60), Vector((pv.x, pv.y, 0.62)))

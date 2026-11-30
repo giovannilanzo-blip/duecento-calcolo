@@ -24,7 +24,15 @@ def font(n):
 F1, F2 = font(30), font(20)
 
 
+def ritaglia(im, m=6):
+    bb = im.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox()
+    if not bb:
+        return im
+    return im.crop((max(0, bb[0] - m), max(0, bb[1] - m), min(im.width, bb[2] + m), min(im.height, bb[3] + m)))
+
+
 def su_fondo(im):
+    im = ritaglia(im.convert('RGBA'))
     b = Image.new('RGBA', im.size, FONDO + (255,))
     b.alpha_composite(im.convert('RGBA'))
     return b.convert('RGB')
@@ -57,21 +65,21 @@ for fig in ('contadino', 'contadina', 'fante', 'balestriere'):
     info = json.load(open(js[0], encoding='utf-8')); cart = os.path.dirname(js[0]); sc = info['scala']
     righe = []
     u = UNITA[fig]
-    att = [su_fondo(Image.open(p)).resize((Image.open(p).width * Z, Image.open(p).height * Z), Image.NEAREST)
+    att = [(lambda i: i.resize((i.width * Z, i.height * Z), Image.NEAREST))(su_fondo(Image.open(p)))
            for p in sorted(glob.glob(os.path.join(attuali, 'u_%s_idle_0_d[0-4].png' % u)))]
     righe.append(('Oggi nel gioco: riposo, cinque direzioni', fila(att)))
     for fz in info['fazioni']:
         nv = [gioco(os.path.join(cart, v['file']), sc) for v in info['viste'] if v['fazione'] == fz]
         righe.append(('Nuovo, %s: riposo, cinque direzioni' % FAZ.get(fz, fz), fila(nv)))
-    attw = [su_fondo(Image.open(p)).resize((Image.open(p).width * Z, Image.open(p).height * Z), Image.NEAREST)
+    attw = [(lambda i: i.resize((i.width * Z, i.height * Z), Image.NEAREST))(su_fondo(Image.open(p)))
             for p in sorted(glob.glob(os.path.join(attuali, 'u_%s_walk_[0246]_d1.png' % u)))]
     righe.append(('Oggi nel gioco: cammino, quattro fasi', fila(attw)))
     if info['passi']:
         pw = [gioco(os.path.join(cart, v['file']), sc) for v in info['passi']]
-        zz = ', '.join('%+.0f mm' % (v['piede_z'] * 1750 / 0.86) for v in info['passi'])
+        zz = ', '.join('%+.0f mm' % (v['piede_z'] * 1750 / 0.86) for v in info['passi']) + '; riposo %+.0f mm' % (info['viste'][0]['piede_z'] * 1750 / 0.86)
         righe.append(('Nuovo: cammino Mixamo, quattro fasi (quota del piede piu\' basso: %s)' % zz, fila(pw)))
-    det = [su_fondo(Image.open(os.path.join(cart, v['file']))) for v in info['viste'] if v['gradi'] in (0, 90)][:2]
-    righe.append(('Dettaglio alla scala di resa (%d volte il gioco), di fronte e di profilo' % (sc // 2), fila(det)))
+    det = [su_fondo(Image.open(p)) for p in sorted(glob.glob(os.path.join(cart, fig + '_*_dettaglio*.png')))]
+    righe.append(('Dettaglio a %d volte la scala del gioco, di fronte e di profilo' % sc, fila(det)))
     w = max(i.width for _, i in righe) + 40
     h = 60 + sum(i.height + 44 for _, i in righe)
     b = Image.new('RGB', (w, h), (236, 230, 214)); d = ImageDraw.Draw(b)
