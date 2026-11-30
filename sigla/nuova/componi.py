@@ -734,7 +734,7 @@ def main():
     print('Riverbero...', flush=True)
     sala = ir_riverbero(2.1, 3.5, 1)
     grande = ir_riverbero(3.6, 5.5, 2, pre=0.03)
-    from scipy.signal import butter, sosfilt
+    from scipy.signal import butter, sosfiltfilt as sosfilt   # filtri a fase zero: nessun ritardo sui colpi
     hp_rev = butter(2, 140, 'high', fs=SR, output='sos')      # niente rimbombo nel riverbero
     hp_mix = butter(4, 32, 'high', fs=SR, output='sos')       # niente infrasuoni
     mix = secco.copy()
