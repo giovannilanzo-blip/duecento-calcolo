@@ -1362,14 +1362,15 @@ def bastone_comando(fig, side='r', lung=0.42):
         oggetto(fig, 'bastone_puntale', bmk, [oro()], 'hand_' + side)
 
 
-def balestra(fig, side='r'):
-    """balestra a staffa (teniere 75 cm, arco 75 cm), tenuta per il teniere con la staffa in basso"""
+def balestra(fig, side='r', d=None, asse=None):
+    """balestra a staffa (teniere 75 cm, arco 75 cm), tenuta per il teniere con la staffa in basso;
+    d = direzione del teniere dalla mano verso la staffa, asse = direzione dei flettenti dell'arco (gioco, 30/11)"""
     g = _presa(fig, side)
     L = 0.37
-    d = Vector((0, -0.42, 1.0)).normalized()    # in spalla: teniere verso l'alto e indietro, staffa in cima
+    d = (d or Vector((0, -0.42, 1.0))).normalized()    # predefinita: in spalla, teniere verso l'alto e indietro
     top = g - d * 0.09
     bot = top + d * L
-    side_ax = Vector((1, 0, 0))
+    side_ax = (asse or Vector((1, 0, 0))).normalized()
     bm = bmesh.new()
     # teniere: trave squadrata
     n2 = d.cross(side_ax).normalized()

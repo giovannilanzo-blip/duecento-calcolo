@@ -30,7 +30,56 @@ FAZIONI = {
     'firenze': {'nome': 'Firenze', 'casacca': '#b3262a', 'calze': '#2f4a2c'},   # rosso robbia, calze verde scuro
     'siena': {'nome': 'Siena', 'casacca': '#2a2522', 'calze': '#e6dfcc'},       # nero noce di galla, calze bianco lana
 }
-FIGURE = {'contadino': S1.contadino, 'contadina': S1.contadina, 'fante': S1.fante, 'balestriere': S1.balestriere}
+def _con_braccio_lungo_il_fianco(costruttore, gomito=16.0):
+    """costruisce la figura con il braccio che regge l'attrezzo disteso lungo il fianco (gomito appena piegato)"""
+    def f():
+        orig = K.posa_vestizione
+        def posa(fig, *a, **kw):
+            kw['gomito_presa'] = gomito
+            return orig(fig, *a, **kw)
+        K.posa_vestizione = posa
+        try:
+            return costruttore()
+        finally:
+            K.posa_vestizione = orig
+    return f
+
+
+def _balestriere():
+    """balestra portata abbassata lungo il fianco destro: teniere in giu' con la staffa verso terra, arco nel piano
+    avanti-indietro, lontano dalle gambe e dal turcasso"""
+    orig = K.balestra
+    K.balestra = lambda fig, side='r', **kw: orig(fig, side, d=Vector((0.16, 0.06, -1.0)), asse=Vector((0.0, 1.0, 0.0)))
+    try:
+        return _con_braccio_lungo_il_fianco(S1.balestriere)()
+    finally:
+        K.balestra = orig
+
+
+def _contadino():
+    fig = _con_braccio_lungo_il_fianco(S1.contadino)()
+    for o in fig.coll.objects:                 # zappa sollevata di 12 cm: la lama resta sopra il suolo nel cammino
+        if 'zappa' in o.name:
+            o.location.z += 0.06
+    return fig
+
+
+FIGURE = {'contadino': _contadino, 'contadina': S1.contadina, 'fante': S1.fante, 'balestriere': _balestriere}
+# ossa del braccio che regge l'attrezzo: dopo ogni posa Mixamo tornano alla posa di costruzione, cosi' l'attrezzo
+# conserva lo stesso orientamento rispetto al corpo in tutte le direzioni e non oscilla nel cammino
+BRACCIO = ('clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r')
+
+
+def salva_braccio(fig):
+    return {b.name: b.matrix_basis.copy() for b in fig.arm.pose.bones
+            if b.name in BRACCIO or (b.name.endswith('_r') and b.name.startswith(('index_', 'middle_', 'ring_', 'pinky_', 'thumb_')))}
+
+
+def blocca_braccio(fig, salvate):
+    pb = fig.arm.pose.bones
+    for n, m in salvate.items():
+        pb[n].matrix_basis = m
+    bpy.context.view_layer.update()
 CAMMINO = {'contadino': '07_walking_a.fbx', 'contadina': '07_walking_a.fbx', 'fante': '06_spear_walk.fbx',
            'balestriere': '07_walking_a.fbx'}
 RIPOSO = '10_idle_breathing.fbx'
@@ -106,6 +155,7 @@ def main():
         else:
             K.scudo = _scudo
         fig = FIGURE[nome]()
+        braccio = salva_braccio(fig) if nome != 'contadina' else {}
         for c in sc.collection.children:
             c.hide_render = (c != fig.coll)
         # posa di riposo dal movimento Mixamo (respiro), se disponibile; altrimenti resta la posa di vestizione
@@ -113,7 +163,7 @@ def main():
             prima = set(bpy.data.objects.keys())
             clip = MC.Clip(os.path.join(mov, RIPOSO)); nascondi_nuovi(prima)
             rt = MC.Retarget(fig, clip)
-            rt.apply(rt.solve(clip.duration * 0.5)); bpy.context.view_layer.update()
+            rt.apply(rt.solve(clip.duration * 0.5)); bpy.context.view_layer.update(); blocca_braccio(fig, braccio)
         zmin = piede_minimo(fig)
         for k, gradi in enumerate((0, 45, 90, 135, 180)):
             inquadra(cam, sole, rot0, math.radians(gradi), Vector((0.0, 0.0, 0.62)))
@@ -136,11 +186,11 @@ def main():
             T = clip.duration
             for k in range(4):
                 M = rt.solve(T * k / 4.0)
-                rt.apply(M); bpy.context.view_layer.update()
+                rt.apply(M); bpy.context.view_layer.update(); blocca_braccio(fig, braccio)
                 # piede d'appoggio sul suolo: il bacino scende (o sale) finche' il piede piu' basso torna alla quota del riposo
                 dz = piede_minimo(fig) - zmin
                 M = rt.solve(T * k / 4.0, root_off=Vector((0.0, 0.0, -dz)))
-                rt.apply(M); bpy.context.view_layer.update()
+                rt.apply(M); bpy.context.view_layer.update(); blocca_braccio(fig, braccio)
                 pv = M['pelvis'].translation
                 inquadra(cam, sole, rot0, math.radians(60), Vector((pv.x, pv.y, 0.62)))
                 p = os.path.join(out, '%s_%s_passo%d.png' % (nome, fz, k))
