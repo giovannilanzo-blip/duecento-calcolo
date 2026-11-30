@@ -230,10 +230,14 @@ def main():
                     modo_f = 'avambraccio'                 # mani vicine (impugnatura a due mani di una spada): lungo l'avambraccio
                 else:
                     modo_f = modo
-                if modo_f == 'avambraccio':
+                if attrezzo == 'lancia':
+                    want = Vector((0.0, 1.0, -0.12)).normalized()   # affondo: la punta in avanti, appena verso il basso
+                elif modo_f == 'avambraccio':
                     want = (pb['hand_r'].head - pb['lowerarm_r'].head).normalized()
                 elif modo_f == 'due_mani_alto':
-                    want = (hr - hl).normalized()          # la mano destra sta in alto sul manico, la lama oltre la sinistra
+                    want = (hr - hl).normalized()
+                    if want.z < 0:
+                        want = -want                       # il manico sale verso l'alto, la lama scende verso il suolo
                 else:
                     want = (hl - hr).normalized()          # balestra: la staffa verso la mano sinistra, in avanti
                 R = pb['hand_r'].matrix.to_3x3()
