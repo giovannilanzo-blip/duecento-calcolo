@@ -1,0 +1,54 @@
+name: sigla-nuova
+on:
+  workflow_dispatch:
+    inputs:
+      proposte:
+        description: "Proposte da rendere, in JSON"
+        default: '["A","B"]'
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        proposta: ${{ fromJSON(inputs.proposte) }}
+    env: {PYTHONUNBUFFERED: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Programmi e librerie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fluidsynth fluid-soundfont-gm ffmpeg > /dev/null
+          pip install -q numpy scipy soundfile librosa mido pyloudnorm
+          ls -la /usr/share/sounds/sf2/
+      - name: Campioni della Versilian Community Sample Library (CC0)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/sgossner/VCSL.git /tmp/vcsl
+          cd /tmp/vcsl
+          git sparse-checkout set --no-cone \
+            "/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/" \
+            "/Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/" \
+            "/Chordophones/Composite Chordophones/Folk Harp/" \
+            "/Chordophones/Composite Chordophones/Strumstick/" \
+            "/Idiophones/Struck Idiophones/Tubular Bells 1/" \
+            "/Idiophones/Struck Idiophones/Tambourine 1/" \
+            "/Membranophones/Struck Membranophones/Frame Drum/" \
+            "/Membranophones/Struck Membranophones/Snare Drum, Rope Tension/" \
+            "/Membranophones/Struck Membranophones/Darbuka/" \
+            "/Membranophones/Struck Membranophones/Bass Drum 2/" \
+            "/Membranophones/Struck Membranophones/Timpani 1/"
+          du -sh /tmp/vcsl
+      - name: Composizione e resa
+        run: python sigla/nuova/componi.py --vcsl /tmp/vcsl --sf2 /usr/share/sounds/sf2/FluidR3_GM.sf2 --proposta ${{ matrix.proposta }} --out out
+      - name: Verifica della sincronia
+        run: |
+          for w in out/*.wav; do python sigla/nuova/verifica.py "$w" "${w%.wav} - colpi.json"; done
+          rm -rf out/_tmp
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "sigla-nuova-${{ matrix.proposta }}", path: out, retention-days: 7}

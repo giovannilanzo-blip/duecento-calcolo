@@ -1,0 +1,18 @@
+id;scena;battute;sincronia
+1;Marcia d'apertura e TUMP;4;6.0@3
+2;Volo toscano;4;
+3;Volo su Palermo;9;
+4;Volo su Lucca;4;
+5;Battaglia di Ponte a Serchio;5;
+6;Volo su Termini Imerese;10;
+7a;Lavoro: contadini nei campi;1;
+7b;Lavoro: mercato;1.5;
+7c;Lavoro: spaccalegna;1.5;
+7d;Lavoro: cava di calcare;1.5;
+7e;Lavoro: barca dei pescatori;1.5;
+8a;Titolo «Duecento»;2;
+8b;Gioco: comuni toscani;1;
+8c;Gioco: battaglia campale;1;
+9a;Scheda: lezioni pronte;3;
+9b;Scheda: testo facile;3;
+10;Chiusura: scuola, crediti, logo;3;
