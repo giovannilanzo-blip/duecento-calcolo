@@ -122,9 +122,11 @@ def heading(d):
     return math.atan2(-dv, du) - math.pi / 2
 
 
-def assicura_aov(obj_names):
-    """ogni materiale della figura scrive la copertura (AOV 'obj' = 1), come i materiali di gg_common"""
-    for m in bpy.data.materials:
+def assicura_aov(fig):
+    """ogni materiale della figura (soltanto della figura: il suolo raccoglie le ombre e non deve coprire) scrive la
+    copertura (AOV 'obj' = 1), come i materiali di gg_common"""
+    mats = {s.material for o in fig.coll.objects if o.type == 'MESH' for s in o.material_slots if s.material}
+    for m in mats:
         if not m.use_nodes or m.get('gg_aov_ok'):
             continue
         nt = m.node_tree
@@ -167,6 +169,8 @@ def main():
     C.reset_scene()
     C.setup_render(samples=int(arg('--campioni', '24')), threads=os.cpu_count() or 4)
     C.setup_world()
+    sc0 = bpy.context.scene
+    sc0.render.use_motion_blur = False      # le pose cambiano a mano fra una resa e l'altra: niente scie
     fig = costr()
     sc = bpy.context.scene
     arm = fig.arm
@@ -185,7 +189,7 @@ def main():
     solo_lavoro = getattr(fig, 'solo_lavoro', [])
     zmin_rif = piede_minimo(fig)
     clips = {}
-    assicura_aov(None)
+    assicura_aov(fig)
     fatti = []
     for az in azioni:
         nome = mov_az.get(az) or MOV_BASE.get(az)
