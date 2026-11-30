@@ -1,0 +1,74 @@
+name: tavola-personaggi
+# Tavola di prova del lotto A del gioco (30/11/2026): contadino, contadina, fante e balestriere con i corpi MakeHuman (dati CC0)
+# e le vesti della tavola 2 del vestiario, resi con la camera isometrica e la luce degli sprite del gioco (Blender 4.5.16, Cycles su CPU),
+# nei colori di Firenze e di Siena, con quattro fasi del cammino Mixamo. Gli script e i dati stanno nel ramo temporaneo «tavola-personaggi».
+# I movimenti Mixamo sono soltanto nell'archivio cifrato personaggi/movimenti.enc (AES-256, chiave nel segreto MIXAMO_PW):
+# si decifrano nella cartella temporanea della macchina, si cancellano alla fine e non entrano negli artefatti.
+on:
+  workflow_dispatch:
+    inputs:
+      figure: {description: "Figure (elenco JSON)", default: '["contadino","contadina","fante","balestriere"]'}
+      fazioni: {description: "Comuni", default: "firenze,siena"}
+      scala: {description: "Scala di resa (2 = gioco)", default: "6"}
+      campioni: {description: "Campioni Cycles", default: "32"}
+jobs:
+  figura:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        figura: ${{ fromJSON(inputs.figure) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: tavola-personaggi}
+      - name: Librerie grafiche
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+      - name: Movimenti (decifrati nella cartella temporanea)
+        env: {MIXAMO_PW: "${{ secrets.MIXAMO_PW }}"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mov"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MIXAMO_PW -in personaggi/movimenti.enc | tar -xf - -C "$RUNNER_TEMP/mov"
+          ls "$RUNNER_TEMP/mov" | wc -l
+      - name: Resa della figura
+        env: {GG_HD_ORIG: "${{ github.workspace }}/personaggi/hd"}
+        run: |
+          mkdir -p out
+          export MOVIMENTI="$RUNNER_TEMP/mov"
+          time blender/blender -b -t 0 -P personaggi/scripts/tavola_gioco.py -- --figura ${{ matrix.figura }} \
+            --fazioni ${{ inputs.fazioni }} --scala ${{ inputs.scala }} --campioni ${{ inputs.campioni }} --out $PWD/out 2>&1 \
+            | grep -v -E "^(Fra:|Saved:|Time:)" | tail -80
+          ls out
+      - name: Cancellazione dei movimenti in chiaro
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/mov"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "parte-${{ matrix.figura }}", path: "out/*.png\nout/*.json", retention-days: 3}
+  tavola:
+    needs: figura
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: tavola-personaggi}
+      - uses: actions/download-artifact@v4
+        with: {path: parti, pattern: "parte-*"}
+      - name: Composizione della tavola
+        run: |
+          pip install -q pillow
+          python personaggi/scripts/componi_tavola.py parti personaggi/attuali tavola-personaggi.png
+      - uses: actions/upload-artifact@v4
+        with: {name: tavola-personaggi, path: tavola-personaggi.png, retention-days: 14}
