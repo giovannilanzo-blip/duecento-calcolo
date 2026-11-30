@@ -95,6 +95,16 @@ def main():
     for fz in fazioni:
         t0 = time.time()
         S1.GIOCO['casacca'], S1.GIOCO['calze'] = FAZIONI[fz]['casacca'], FAZIONI[fz]['calze']
+        # scudo con l'arme del comune: giglio rosso in campo bianco per Firenze, balzana (troncato d'argento e di nero) per Siena
+        _scudo = K.scudo.__wrapped__ if hasattr(K.scudo, '__wrapped__') else K.scudo
+        if fz == 'siena':
+            def _scudo_siena(fig_, side='l', **kw):
+                kw.setdefault('campo', K.immagine('balzana', 'balzana.png', 0.6))
+                return _scudo(fig_, side, **kw)
+            _scudo_siena.__wrapped__ = _scudo
+            K.scudo = _scudo_siena
+        else:
+            K.scudo = _scudo
         fig = FIGURE[nome]()
         for c in sc.collection.children:
             c.hide_render = (c != fig.coll)
