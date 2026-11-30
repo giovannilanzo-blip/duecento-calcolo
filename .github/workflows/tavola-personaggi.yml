@@ -40,7 +40,9 @@ jobs:
         env: {MIXAMO_PW: "${{ secrets.MIXAMO_PW }}"}
         run: |
           mkdir -p "$RUNNER_TEMP/mov"
-          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MIXAMO_PW -in personaggi/movimenti.enc | tar -xf - -C "$RUNNER_TEMP/mov"
+          openssl enc -d -aes-256-cbc -md sha256 -pbkdf2 -iter 200000 -pass env:MIXAMO_PW -in personaggi/movimenti.enc -out "$RUNNER_TEMP/mov.tar"
+          sha256sum "$RUNNER_TEMP/mov.tar" | cut -c1-16
+          tar -xf "$RUNNER_TEMP/mov.tar" -C "$RUNNER_TEMP/mov" && rm -f "$RUNNER_TEMP/mov.tar"
           ls "$RUNNER_TEMP/mov" | wc -l
       - name: Resa della figura
         env: {GG_HD_ORIG: "${{ github.workspace }}/personaggi/hd"}
@@ -53,7 +55,7 @@ jobs:
           ls out
       - name: Cancellazione dei movimenti in chiaro
         if: always()
-        run: rm -rf "$RUNNER_TEMP/mov"
+        run: rm -rf "$RUNNER_TEMP/mov" "$RUNNER_TEMP/mov.tar"
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "parte-${{ matrix.figura }}", path: "out/*.png\nout/*.json", retention-days: 3}

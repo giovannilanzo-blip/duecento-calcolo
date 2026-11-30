@@ -82,6 +82,8 @@ for fig in ('contadino', 'contadina', 'fante', 'balestriere'):
         b.paste(i, (20, y)); y += i.height + 14
     blocchi.append(b)
 
+if not blocchi:
+    sys.exit('nessuna figura resa: tavola non composta')
 W = sum(b.width for b in blocchi) + 30 * (len(blocchi) + 1)
 H = max(b.height for b in blocchi) + 110
 T = Image.new('RGB', (W, H), (250, 247, 240)); d = ImageDraw.Draw(T)
