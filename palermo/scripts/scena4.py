@@ -32,7 +32,7 @@ FPS = 30
 FINE = os.environ.get('PA_FINE', 'cala8')
 REALE = FINE in ('cala7', 'cala8')      # scena sulla geografia reale (piani 7 e 8)        # 28/11: 'cala' = dalla Cala lungo il Cassaro fino al Palazzo; 'palazzo' = provino 3
 FINE_PALAZZO = FINE == 'palazzo'
-DUR = int(os.environ.get('PA_BATTUTE', '9')) * 4 * 60.0 / 108.1 if FINE == 'cala8' else 11 * 4 * 60.0 / 108.1 if FINE == 'cala7' else C4.CALA4_DUR if FINE == 'cala4' else C4.CALA3_DUR if FINE == 'cala3' else C4.CALA2_DUR if FINE == 'cala2' else C4.CALA_DUR if FINE == 'cala' else (C4.PALAZZO_DUR if FINE_PALAZZO else float(os.environ.get('PA_DUR', '20')))
+DUR = float(os.environ.get('PA_BATTUTE', '9.2')) * 4 * 60.0 / 108.1 if FINE == 'cala8' else 11 * 4 * 60.0 / 108.1 if FINE == 'cala7' else C4.CALA4_DUR if FINE == 'cala4' else C4.CALA3_DUR if FINE == 'cala3' else C4.CALA2_DUR if FINE == 'cala2' else C4.CALA_DUR if FINE == 'cala' else (C4.PALAZZO_DUR if FINE_PALAZZO else float(os.environ.get('PA_DUR', '20')))
 NF = int(DUR * FPS)
 
 POS = {
@@ -1319,7 +1319,7 @@ def traiettoria_piano(n):
     import importlib
     Q = importlib.import_module('piano%d' % n)
     # 30/11 (Giovanni): volo più veloce del 35% (8 battute), poi rallentato del 15% circa: 9 battute (30/11)
-    nb = int(os.environ.get('PA_BATTUTE', '9')) or None
+    nb = float(os.environ.get('PA_BATTUTE', '9.2')) or None
     t7 = Q.traiettoria(FPS, battute=nb)
     a, l = PR.xy2al(t7['pos'][:, 0], t7['pos'][:, 1])
     xy = S(a, l)
