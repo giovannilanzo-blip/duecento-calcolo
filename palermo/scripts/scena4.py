@@ -939,6 +939,7 @@ def bifora_palazzo(op, lx=57.4, z_davanzale=50.9):
     # luce calda e debole nella stanza, e un poco di luce radente sulla parete del mosaico
     for nome, pos, en, col in (('luce_stanza', (-3.4, -1.4, 3.7), 700.0, (1.0, 0.66, 0.36)), ('luce_mosaico', (-5.2, 2.1, 1.6), 450.0, (1.0, 0.74, 0.44)), ('luce_cassone', (-4.2, 1.2, 1.2), 150.0, (1.0, 0.70, 0.40))):
         ld = bpy.data.lights.new(nome, 'POINT'); ld.energy = en; ld.color = col; ld.shadow_soft_size = 0.4
+        ld.use_shadow = False                                       # 30/11: le ombre di queste luci sfarfallavano da un fotogramma all'altro
         lo = bpy.data.objects.new(nome, ld); bpy.context.scene.collection.objects.link(lo)
         lo.location = loc + Matrix.Rotation(rot, 4, 'Z') @ Vector(pos)
     return co
@@ -1486,7 +1487,8 @@ def setup(w=1280, h=720, samples=12, rt=False):
     r = sc.render
     r.engine = 'BLENDER_EEVEE_NEXT'
     r.resolution_x = w; r.resolution_y = h; r.resolution_percentage = int(os.environ.get('PA_PCT', '100'))
-    r.film_transparent = False; r.use_motion_blur = False
+    r.film_transparent = False; r.use_motion_blur = os.environ.get('PA_MBLUR', '1') == '1'     # 30/11: volo veloce, scia di movimento contro gli scatti
+    r.motion_blur_shutter = float(os.environ.get('PA_SHUTTER', '0.5'))
     r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGB'; r.image_settings.compression = 30
     r.use_overwrite = False; r.use_placeholder = True
     ee = sc.eevee

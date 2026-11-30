@@ -276,7 +276,7 @@ def MAT(k):
         'coppi_y': lambda: m_coppi('coppi_y', 'Y'),
         'legno': lambda: m_legno('legno'),
         'legno_v': lambda: m_legno('legno_v', (0.22, 0.15, 0.09)),
-        'vano': lambda: m_flat('vano', (0.012, 0.010, 0.009), 1.0),
+        'vano': lambda: m_flat('vano', (0.045, 0.036, 0.027), 1.0),      # 30/11: interno in penombra, non nero pieno
         'ferro': lambda: m_flat('ferro', (0.04, 0.04, 0.045), 0.5, 0.8),
         'marmo_b': lambda: m_marmo('marmo_b', srgb((226, 220, 204))),
         'marmo_v': lambda: m_marmo('marmo_v', srgb((40, 70, 56)), 0.3),

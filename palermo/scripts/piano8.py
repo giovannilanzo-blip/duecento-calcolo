@@ -83,6 +83,13 @@ def traiettoria(fps=30, battute=None):
     pitch = math.radians(-6.0) + (np.clip(pit_c, math.radians(-22), math.radians(-6)) - math.radians(-6.0)) * wc
     pitch = pitch + (np.clip(pit_f, math.radians(-25), math.radians(5)) - pitch) * w_f
     lens = 35.0 + (220.0 - 35.0) * ss((st - (s[-1] - 200.0)) / 200.0) ** 1.3       # zoom che stringe sulla finestra
+    # 30/11 (Giovanni): virate dolci, non a scatti. Sguardo (direzione e inclinazione) levigato nel tempo con una gaussiana
+    # di PA_LISCIO secondi, con i bordi tenuti fermi; così l'anticipo verso la Cattedrale entra ed esce senza strappi.
+    sig = float(os.environ.get('PA_LISCIO', '0.6')) * fps
+    if sig > 0.5:
+        kk = np.arange(-int(3 * sig), int(3 * sig) + 1); gk = np.exp(-0.5 * (kk / sig) ** 2); gk /= gk.sum()
+        liscia = lambda x: np.convolve(np.pad(x, len(kk) // 2, mode='edge'), gk, mode='valid')
+        yaw_al = liscia(np.unwrap(yaw_al)); pitch = liscia(pitch)
     xy = P.al2xy(aa, ll)
     pos = np.stack([xy[:, 0], xy[:, 1], z], 1)
     yaw = yaw_al + math.radians(P.ANG_CASSARO)
