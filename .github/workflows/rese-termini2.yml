@@ -1,0 +1,70 @@
+name: rese-termini2
+# Volo su Termini (Duecento), versione del 30/11: la scena già costruita (termini_volo2.blend, camera con lo zoom in virata)
+# si scarica dal ramo rese-termini2 e si rende con Eevee in software (Mesa). Ogni lavoro della matrice rende una parte
+# dei fotogrammi e li carica come artefatto.
+on:
+  workflow_dispatch:
+    inputs:
+      primo: {description: "primo fotogramma", default: "0"}
+      ultimo: {description: "ultimo fotogramma", default: "665"}
+      parti: {description: "numero di parti (JSON)", default: "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]"}
+      elenco: {description: "fotogrammi singoli per una prova (vuoto = intervallo)", default: ""}
+      campioni: {description: "campioni Eevee", default: "16"}
+      pct: {description: "percentuale della risoluzione 1280x720", default: "100"}
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(inputs.parti) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      TE_GEO: reale
+      TE_VARIANTE: T12
+      T12_ORBITA: "1"
+      T12_OFF: "35"
+      T12_BACK: "120"
+      T12_Z0: "99"
+      T12_ZS: "200"
+      T12_EST: "30"
+      TE_ZOOM_T0: "15"
+      TE_ZOOM_T1: "20"
+      TE_ZOOM_F: "50"
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: rese-termini2}
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+          blender/blender --version | head -1
+      - name: Resa
+        run: |
+          P=${{ matrix.parte }}; N=$(echo '${{ inputs.parti }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+          A=${{ inputs.primo }}; B=${{ inputs.ultimo }}; T=$((B - A + 1))
+          a=$((A + P * T / N)); b=$((A + (P + 1) * T / N - 1))
+          mkdir -p out
+          export TE_SAMPLES=${{ inputs.campioni }}
+          if [ -n "${{ inputs.elenco }}" ]; then
+            L=$(echo "${{ inputs.elenco }}" | python3 -c "import sys; v=sys.stdin.read().strip().split(','); print(','.join(v[$P::$N]))")
+            [ -n "$L" ] || exit 0
+            ARG="--frames $L"
+          else
+            ARG="--render $a $b"
+          fi
+          echo "parte $P: $ARG"
+          time xvfb-run -a -s "-screen 0 1280x720x24" blender/blender -b -t 4 termini/termini_volo2.blend -P termini/scripts/volo2.py -- $ARG --pct ${{ inputs.pct }} --out $PWD/out 2>&1 | grep -E "RESO|RESI|Fra:|Error|Traceback|rror:|EEVEE|OpenGL|GPU" | grep -v "Fra:.*Sample" | tail -60
+          ls out | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "termini-${{ matrix.parte }}", path: out, retention-days: 5, compression-level: 0}
