@@ -734,10 +734,14 @@ def main():
     print('Riverbero...', flush=True)
     sala = ir_riverbero(2.1, 3.5, 1)
     grande = ir_riverbero(3.6, 5.5, 2, pre=0.03)
+    from scipy.signal import butter, sosfilt
+    hp_rev = butter(2, 140, 'high', fs=SR, output='sos')      # niente rimbombo nel riverbero
+    hp_mix = butter(4, 32, 'high', fs=SR, output='sos')       # niente infrasuoni
     mix = secco.copy()
     for c in range(2):
-        mix[:, c] += 0.55 * fftconvolve(manda[:, c], sala[:, c])[:N]
-        mix[:, c] += 0.60 * fftconvolve(manda_grande[:, c], grande[:, c])[:N]
+        mix[:, c] += 0.55 * sosfilt(hp_rev, fftconvolve(manda[:, c], sala[:, c])[:N])
+        mix[:, c] += 0.60 * sosfilt(hp_rev, fftconvolve(manda_grande[:, c], grande[:, c])[:N])
+        mix[:, c] = sosfilt(hp_mix, mix[:, c])
     # dissolvenza dolcissima degli ultimi 0,4 s della coda per non troncare il riverbero
     f = int(0.4 * SR)
     mix[-f:] *= np.linspace(1, 0, f)[:, None]
