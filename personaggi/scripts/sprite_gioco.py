@@ -5,7 +5,7 @@ SPRITE DEL GIOCO, LOTTO A (approvato il 30/11/2026 con la tavola 2): rende un'un
 la luce e l'inquadratura di gg_common.frame_and_render, cioe' le stesse degli sprite attuali.
   blender -b -P sprite_gioco.py -- --tipo contadino --out <cartella assoluta> [--azioni idle,walk] [--dirs 5]
 Metodo della tavola 2: corpo MakeHuman e vesti approvate (sfilata.py); casacca nel colore del giocatore (maschera G),
-calze nel secondo colore della civilta' (maschera S), scudo con lo stemma dipinto dal gioco; movimenti Mixamo
+calze nel primo colore della civilta' (maschera P), scudo con lo stemma dipinto dal gioco; movimenti Mixamo
 (cartella MOVIMENTI); nel riposo e nel cammino il braccio che regge l'attrezzo resta nella posa di costruzione;
 nelle azioni l'attrezzo e' orientato lungo l'avambraccio o fra le due mani; piedi d'appoggio alla quota del riposo.
 """
@@ -39,7 +39,9 @@ def stoffa_gioco(colore, trama='lana', scala=None):
     if colore == '__G__':
         return C.team_mat('G')
     if colore == '__S__':
-        return C.team_mat('S')
+        # calze nel primo colore araldico della civilta' (P): in Firenze e Siena il secondo colore coincide con quello
+        # della casacca, mentre il primo (chiaro) spezza la figura come nella tavola 2
+        return C.team_mat('P')
     return _stoffa(colore, trama, scala)
 
 
