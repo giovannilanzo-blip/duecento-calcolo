@@ -57,11 +57,18 @@ def _balestriere():
 
 
 def _contadino():
-    fig = _con_braccio_lungo_il_fianco(S1.contadino)()
-    for o in fig.coll.objects:                 # zappa sollevata di 12 cm: la lama resta sopra il suolo nel cammino
-        if 'zappa' in o.name:
-            o.location.z += 0.06
-    return fig
+    """zappa stretta nel pugno con il braccio lungo il fianco; il manico sporge 30 cm sotto la mano (non 40),
+    cosi' la lama resta sopra il suolo anche nel cammino"""
+    orig = K.asta
+    def asta(fig, side, mat, lung, sotto, *a, **kw):
+        if kw.get('nome') == 'zappa_manico':
+            sotto = 0.30
+        return orig(fig, side, mat, lung, sotto, *a, **kw)
+    K.asta = asta
+    try:
+        return _con_braccio_lungo_il_fianco(S1.contadino)()
+    finally:
+        K.asta = orig
 
 
 FIGURE = {'contadino': _contadino, 'contadina': S1.contadina, 'fante': S1.fante, 'balestriere': _balestriere}
@@ -80,7 +87,7 @@ def blocca_braccio(fig, salvate):
     for n, m in salvate.items():
         pb[n].matrix_basis = m
     bpy.context.view_layer.update()
-CAMMINO = {'contadino': '07_walking_a.fbx', 'contadina': '07_walking_a.fbx', 'fante': '06_spear_walk.fbx',
+CAMMINO = {'contadino': '07_walking_a.fbx', 'contadina': '07_walking_a.fbx', 'fante': '07_walking_a.fbx',
            'balestriere': '07_walking_a.fbx'}
 RIPOSO = '10_idle_breathing.fbx'
 C = K.C
