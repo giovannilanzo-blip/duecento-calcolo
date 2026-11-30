@@ -1,0 +1,58 @@
+name: prova-fotoreal
+# Prova di fotorealismo del volo su Termini (30/11): la scena approvata si rende così com'è (prima) e con le nuove forme,
+# gli orti, la vegetazione e le trame di fotoreal.py (dopo). Ogni lavoro rende un fotogramma e il successivo, per misurare
+# il tempo a regime, a 1280x720 con Eevee in software.
+on:
+  workflow_dispatch:
+    inputs:
+      fotogrammi: {description: "fotogrammi (JSON)", default: "[15,180,300,540]"}
+      varianti: {description: "varianti (JSON)", default: '["prima","dopo"]'}
+      campioni: {description: "campioni Eevee", default: "16"}
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: ${{ fromJSON(inputs.varianti) }}
+        fotogramma: ${{ fromJSON(inputs.fotogrammi) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+      TE_GEO: reale
+      TE_VARIANTE: T12
+      T12_ORBITA: "1"
+      T12_OFF: "35"
+      T12_BACK: "120"
+      T12_Z0: "99"
+      T12_ZS: "200"
+      T12_EST: "30"
+      TE_ZOOM_T0: "15"
+      TE_ZOOM_T1: "20"
+      TE_ZOOM_F: "50"
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: prova-fotoreal}
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+      - name: Resa
+        run: |
+          mkdir -p out; nproc
+          F=${{ matrix.fotogramma }}; ARG=""; [ "${{ matrix.variante }}" = prima ] && ARG="--prima"
+          export TE_SAMPLES=${{ inputs.campioni }}
+          xvfb-run -a -s "-screen 0 1280x720x24" blender/blender -b -t 4 termini/termini_volo2.blend -P termini/scripts/fotoreal.py -- --fotogrammi $F,$((F+1)) --out $PWD/out $ARG > out/log.txt 2>&1 || true
+          grep -E "^FR|Error|Traceback|rror:|line [0-9]" out/log.txt | tail -60
+          ls out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "fr-${{ matrix.variante }}-${{ matrix.fotogramma }}", path: out, retention-days: 5}
