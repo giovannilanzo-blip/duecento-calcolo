@@ -32,7 +32,7 @@ FPS = 30
 FINE = os.environ.get('PA_FINE', 'cala8')
 REALE = FINE in ('cala7', 'cala8')      # scena sulla geografia reale (piani 7 e 8)        # 28/11: 'cala' = dalla Cala lungo il Cassaro fino al Palazzo; 'palazzo' = provino 3
 FINE_PALAZZO = FINE == 'palazzo'
-DUR = 13 * 4 * 60.0 / 108.1 if FINE == 'cala8' else 11 * 4 * 60.0 / 108.1 if FINE == 'cala7' else C4.CALA4_DUR if FINE == 'cala4' else C4.CALA3_DUR if FINE == 'cala3' else C4.CALA2_DUR if FINE == 'cala2' else C4.CALA_DUR if FINE == 'cala' else (C4.PALAZZO_DUR if FINE_PALAZZO else float(os.environ.get('PA_DUR', '20')))
+DUR = int(os.environ.get('PA_BATTUTE', '8')) * 4 * 60.0 / 108.1 if FINE == 'cala8' else 11 * 4 * 60.0 / 108.1 if FINE == 'cala7' else C4.CALA4_DUR if FINE == 'cala4' else C4.CALA3_DUR if FINE == 'cala3' else C4.CALA2_DUR if FINE == 'cala2' else C4.CALA_DUR if FINE == 'cala' else (C4.PALAZZO_DUR if FINE_PALAZZO else float(os.environ.get('PA_DUR', '20')))
 NF = int(DUR * FPS)
 
 POS = {
@@ -1316,7 +1316,9 @@ def traiettoria_piano(n):
     """traiettoria di un piano (riferimento reale) portata nel riferimento della scena"""
     import importlib
     Q = importlib.import_module('piano%d' % n)
-    t7 = Q.traiettoria(FPS)
+    # 30/11 (Giovanni): volo più veloce del 35%, stesso percorso in 8 battute invece di 13
+    nb = int(os.environ.get('PA_BATTUTE', '8')) or None
+    t7 = Q.traiettoria(FPS, battute=nb)
     a, l = PR.xy2al(t7['pos'][:, 0], t7['pos'][:, 1])
     xy = S(a, l)
     pos = np.stack([xy[:, 0], xy[:, 1], t7['pos'][:, 2]], 1)
