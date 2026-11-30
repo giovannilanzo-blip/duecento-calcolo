@@ -94,7 +94,11 @@ def traiettoria(fps=30, battute=None):
     ant = float(os.environ.get('PA_ANTICIPO', '0.6')) * fps
     if ant > 0:
         ii = np.arange(len(yaw_al), dtype=float)
-        yaw_al = np.interp(ii + ant, ii, yaw_al); pitch = np.interp(ii + ant, ii, pitch)
+        # l'anticipo vale nella città e accanto alla Cattedrale e si spegne nell'avvicinamento finale, dove lo zoom stretto
+        # sulla bifora mostrerebbe lo scarto (la mira resta quella esatta sulla finestra)
+        wa = 1.0 - ss((np.hypot(FIN[0] - aa, FIN[1] - ll) * -1.0 + 520.0) / 160.0)
+        yaw_al = np.interp(ii + ant, ii, yaw_al) * wa + yaw_al * (1 - wa)
+        pitch = np.interp(ii + ant, ii, pitch) * wa + pitch * (1 - wa)
     xy = P.al2xy(aa, ll)
     pos = np.stack([xy[:, 0], xy[:, 1], z], 1)
     yaw = yaw_al + math.radians(P.ANG_CASSARO)
