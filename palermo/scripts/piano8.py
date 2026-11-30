@@ -90,6 +90,11 @@ def traiettoria(fps=30, battute=None):
         kk = np.arange(-int(3 * sig), int(3 * sig) + 1); gk = np.exp(-0.5 * (kk / sig) ** 2); gk /= gk.sum()
         liscia = lambda x: np.convolve(np.pad(x, len(kk) // 2, mode='edge'), gk, mode='valid')
         yaw_al = liscia(np.unwrap(yaw_al)); pitch = liscia(pitch)
+    # 30/11 (Giovanni): l'inquadratura comincia a girare prima della virata: lo sguardo anticipa il moto di PA_ANTICIPO secondi
+    ant = float(os.environ.get('PA_ANTICIPO', '0.6')) * fps
+    if ant > 0:
+        ii = np.arange(len(yaw_al), dtype=float)
+        yaw_al = np.interp(ii + ant, ii, yaw_al); pitch = np.interp(ii + ant, ii, pitch)
     xy = P.al2xy(aa, ll)
     pos = np.stack([xy[:, 0], xy[:, 1], z], 1)
     yaw = yaw_al + math.radians(P.ANG_CASSARO)

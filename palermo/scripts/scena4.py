@@ -909,9 +909,10 @@ def bifora_palazzo(op, lx=57.4, z_davanzale=50.9):
     # davanzale, colonnina di marmo con base e capitello
     K.box(-0.95, -1.5, -0.18, 0.18, 1.5, 0.0, 'tufo_l')
     # muratura che chiude ai lati la vecchia arcata cieca della facciata, dentro la ghiera grande
-    K.box(0.0, -2.45, -0.4, 0.16, -1.42, 4.55, 'tufo'); K.box(0.0, 1.42, -0.4, 0.16, 2.45, 4.55, 'tufo')
-    K.box(0.0, -2.45, 4.3, 0.16, 2.45, 4.6, 'tufo')
-    K.box(0.0, -1.5, -0.4, 0.16, 1.5, -0.18, 'tufo')
+    # 30/11 (Giovanni): niente riquadro che sporge dalla facciata: la muratura di chiusura sta a filo del muro e dentro il vano
+    K.box(-0.16, -2.3, -0.4, 0.0, -1.42, 4.4, 'tufo'); K.box(-0.16, 1.42, -0.4, 0.0, 2.3, 4.4, 'tufo')
+    K.box(-0.16, -2.3, 4.3, 0.0, 2.3, 4.4, 'tufo')
+    K.box(-0.16, -1.5, -0.4, 0.0, 1.5, -0.18, 'tufo')
     K.cyl((-0.45, 0.0), 0.085, 0.075, 0.12, 2.3, 'marmo_b', 12)
     K.box(-0.6, -0.14, 0.0, -0.3, 0.14, 0.12, 'marmo_b')
     K.box(-0.66, -0.2, 2.3, -0.24, 0.2, 2.55, 'marmo_b')
