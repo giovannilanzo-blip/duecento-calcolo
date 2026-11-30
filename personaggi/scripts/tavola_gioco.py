@@ -77,9 +77,12 @@ FIGURE = {'contadino': _contadino, 'contadina': S1.contadina, 'fante': S1.fante,
 BRACCIO = ('clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r')
 
 
-def salva_braccio(fig):
+def salva_braccio(fig, lati=('r',)):
+    """posa di costruzione del braccio (o dei bracci) che reggono gli attrezzi; per il fante anche il sinistro, che porta lo scudo"""
+    nomi = {n[:-1] + s for n in BRACCIO for s in lati}
+    dita = ('index_', 'middle_', 'ring_', 'pinky_', 'thumb_')
     return {b.name: b.matrix_basis.copy() for b in fig.arm.pose.bones
-            if b.name in BRACCIO or (b.name.endswith('_r') and b.name.startswith(('index_', 'middle_', 'ring_', 'pinky_', 'thumb_')))}
+            if b.name in nomi or (b.name[-1] in lati and b.name[-2] == '_' and b.name.startswith(dita))}
 
 
 def blocca_braccio(fig, salvate):
@@ -162,7 +165,7 @@ def main():
         else:
             K.scudo = _scudo
         fig = FIGURE[nome]()
-        braccio = salva_braccio(fig) if nome != 'contadina' else {}
+        braccio = {} if nome == 'contadina' else salva_braccio(fig, ('r', 'l') if nome == 'fante' else ('r',))
         for c in sc.collection.children:
             c.hide_render = (c != fig.coll)
         # posa di riposo dal movimento Mixamo (respiro), se disponibile; altrimenti resta la posa di vestizione

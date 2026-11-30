@@ -95,7 +95,7 @@ if not blocchi:
 W = sum(b.width for b in blocchi) + 30 * (len(blocchi) + 1)
 H = max(b.height for b in blocchi) + 110
 T = Image.new('RGB', (W, H), (250, 247, 240)); d = ImageDraw.Draw(T)
-d.text((30, 20), 'Duecento, lotto A: tavola 2 dei personaggi (attrezzi fermi nella mano, colori di Firenze e Siena)', fill=(30, 20, 10), font=F1)
+d.text((30, 20), 'Duecento, lotto A: tavola 2 dei personaggi (zappa, lancia e balestra ferme nella mano; colori di Firenze e Siena)', fill=(30, 20, 10), font=F1)
 d.text((30, 60), 'Scala del gioco ingrandita %d volte; fondo color terra; i nuovi sprite hanno l\'ombra del sole del gioco.' % Z, fill=(80, 70, 60), font=F2)
 x = 30
 for b in blocchi:
