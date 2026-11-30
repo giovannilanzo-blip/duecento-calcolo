@@ -174,6 +174,12 @@ def main():
     fig = costr()
     sc = bpy.context.scene
     arm = fig.arm
+    # perno comune: le direzioni si ottengono ruotando il perno, cosi' armatura e vesti non imparentate ruotano insieme
+    # (ruotare la sola armatura deformerebbe in modo sbagliato le vesti che non ne sono figlie)
+    perno = bpy.data.objects.new('perno', None); sc.collection.objects.link(perno)
+    for o in list(fig.coll.objects):
+        if o.parent is None:
+            o.parent = perno
     pb = arm.pose.bones
     lati = ('r', 'l') if tipo == 'milite' else ('r',)
     dita = ('index_', 'middle_', 'ring_', 'pinky_', 'thumb_')
@@ -210,7 +216,7 @@ def main():
         for f in range(nf):
             # cicli (riposo, cammino, lavoro, costruzione): fotogrammi su un ciclo intero; azioni singole: dall'inizio alla fine
             t = T * f / nf if az in ('idle', 'walk', 'work', 'build') else T * (0.15 + 0.85 * f / (nf - 1))
-            arm.matrix_world = Matrix.Identity(4)
+            perno.rotation_euler = (0.0, 0.0, 0.0); bpy.context.view_layer.update()
             M = rt.solve(t, loop=az in ('idle', 'walk', 'work', 'build'))
             rt.apply(M); bpy.context.view_layer.update()
             if az in ('idle', 'walk'):
@@ -252,7 +258,7 @@ def main():
                 pb['pelvis'].matrix = Matrix.Translation((0, 0, -dz)) @ pb['pelvis'].matrix
                 bpy.context.view_layer.update()
             for d in range(ndirs):
-                arm.matrix_world = Matrix.Rotation(heading(d), 4, 'Z')
+                perno.rotation_euler = (0.0, 0.0, heading(d))
                 bpy.context.view_layer.update()
                 sid = 'u_%s_%s_%d_d%d' % (tipo, az, f, d)
                 t0 = time.time()
