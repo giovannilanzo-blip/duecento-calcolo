@@ -1,0 +1,41 @@
+name: audio-marcia
+# Rumori della marcia d'apertura (30/11): armature, armi e tamburo cupo con AudioGen in CPU.
+on:
+  workflow_dispatch:
+jobs:
+  audiogen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {lista: marcia, durata: 10, parte: 0, parti: 1}
+    env: {HF_HUB_DISABLE_XET: "1", GRUPPO: "1", LIMITE_MIN: "20", PYTHONUNBUFFERED: "1"}
+    steps:
+      - name: Spazio su disco
+        if: true
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost; df -h / /mnt
+      - uses: actions/checkout@v4
+        if: true
+      - uses: actions/setup-python@v5
+        if: true
+        with: {python-version: "3.10"}
+      - name: Memoria di scambio
+        if: true
+        run: sudo swapoff -a; sudo rm -f /mnt/swapfile; sudo fallocate -l 8G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2; free -h; df -h / /mnt
+      - name: Installazione
+        if: true
+        run: |
+          pip install -q torch==2.1.0 torchaudio==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "av<13" --only-binary=:all:
+          pip install -q "numpy<2" einops flashy "hydra-core>=1.1" hydra_colorlog julius num2words sentencepiece "spacy==3.7.6" "transformers==4.40.2" huggingface_hub tqdm librosa soundfile torchmetrics encodec protobuf demucs torchdiffeq click "typer<0.13"
+          pip install -q "xformers==0.0.22.post7" --no-deps
+          pip install -q audiocraft==1.3.0 --no-deps
+          python -c "from audiocraft.models import AudioGen; print('audiocraft pronto')"
+      - name: Generazione
+        if: true
+        run: python audio/gen_audiogen.py audio/${{ matrix.lista }}.json ${{ matrix.durata }} ${{ matrix.parte }} ${{ matrix.parti }} out
+      - uses: actions/upload-artifact@v4
+        if: always() && (true)
+        with: {name: "audiogen-${{ matrix.lista }}-${{ matrix.parte }}", path: out, if-no-files-found: warn}
