@@ -45,7 +45,7 @@ jobs:
       - name: Trame Poly Haven (CC0, 1K)
         run: |
           D=$(dirname "${{ inputs.script }}")/ph; mkdir -p $D
-          for t in plastered_stone_wall clay_roof_tiles_02 rustic_stone_wall_02 large_sandstone_blocks aerial_grass_rock aerial_rocks_02 dirt_aerial_02 cobblestone_01 brick_wall_02 red_brick_03 castle_brick_07 roof_tiles stone_wall aerial_beach_01 forrest_ground_01 brown_mud_leaves_01; do
+          for t in castle_wall_slates grey_stone_path plastered_stone_wall clay_roof_tiles_02 rustic_stone_wall_02 large_sandstone_blocks aerial_grass_rock aerial_rocks_02 dirt_aerial_02 cobblestone_01 brick_wall_02 red_brick_03 castle_brick_07 roof_tiles stone_wall aerial_beach_01 forrest_ground_01 brown_mud_leaves_01; do
             for k in diff rough nor_gl; do
               o=$k; [ $k = nor_gl ] && o=nor
               [ -f $D/${t}_$o.jpg ] || curl -sfL -o $D/${t}_$o.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$t/${t}_${k}_1k.jpg || rm -f $D/${t}_$o.jpg
