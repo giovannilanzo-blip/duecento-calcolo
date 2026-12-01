@@ -1,0 +1,72 @@
+name: scene2-palermo
+# Volo su Palermo, piano 10 (2/12/2026): la scena arricchita e impacchettata sul PC si scarica dalla release temporanea
+# scene2-palermo-dati e si rende con Eevee in software (Mesa) a 1920x1080. Il file palermo/lavoro.json elenca i fotogrammi
+# e il numero di parti; ogni parte rende un fotogramma ogni N (carico bilanciato) e carica i PNG come artefatto.
+on:
+  push:
+    branches: ["scene2-palermo-resa"]
+    paths: ["palermo/lavoro.json"]
+permissions:
+  contents: read
+jobs:
+  piano:
+    runs-on: ubuntu-latest
+    outputs:
+      matrice: ${{ steps.m.outputs.matrice }}
+      etichetta: ${{ steps.m.outputs.etichetta }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          L = json.load(open('palermo/lavoro.json'))
+          fr = []
+          for p in str(L['fotogrammi']).split(','):
+              if '-' in p:
+                  a, b = map(int, p.split('-')); fr += list(range(a, b + 1))
+              else:
+                  fr.append(int(p))
+          n = int(L.get('parti', 1))
+          inc = [{'parte': k, 'fotogrammi': ','.join(map(str, fr[k::n]))} for k in range(n) if fr[k::n]]
+          print('matrice=' + json.dumps({'include': inc}))
+          print('etichetta=' + L['etichetta'])
+          PY
+  rendi:
+    needs: piano
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.piano.outputs.matrice) }}
+    env: {PYTHONUNBUFFERED: "1", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+          blender/blender --version | head -1
+      - name: Scena impacchettata
+        run: |
+          gh release download scene2-palermo-dati -R ${{ github.repository }} -p "palermo10.blend" -D dati
+          ls -la dati
+      - name: Resa
+        run: |
+          mkdir -p out
+          L=$(python3 -c "import json; print(json.load(open('palermo/lavoro.json')).get('env',''))")
+          export PA_PIANO=10 PA_FINE=cala8 PA_PCT=150 $L
+          env | grep '^PA_' | tr '\n' ' '; echo
+          time xvfb-run -a -s "-screen 0 1920x1080x24" blender/blender -b -t 4 dati/palermo10.blend -P palermo/scripts/scena4.py -- --frames ${{ matrix.fotogrammi }} --out $PWD/out 2>&1 | grep -E "RESO|RESI|Error|Traceback|rror:|EEVEE|GPU" | tail -80
+          ls out | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ needs.piano.outputs.etichetta }}-${{ matrix.parte }}", path: out, retention-days: 3, compression-level: 0}

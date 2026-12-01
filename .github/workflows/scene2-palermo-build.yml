@@ -1,0 +1,34 @@
+name: scene2-palermo-build
+# Volo su Palermo, piano 10: costruzione della scena dagli script (PA_PIANO=10) e caricamento del .blend come artefatto.
+on:
+  push:
+    branches: ["scene2-palermo-resa"]
+    paths: ["palermo/costruisci.json"]
+permissions:
+  contents: read
+jobs:
+  costruisci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env: {PYTHONUNBUFFERED: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+      - name: Costruzione
+        run: |
+          export PA_PIANO=10 PA_FINE=cala8
+          time xvfb-run -a -s "-screen 0 1280x720x24" blender/blender -b -t 4 --factory-startup -P palermo/scripts/scena4.py -- --build 2>&1 | grep -E "SALVATO|terreno|citt|conca|CAM|Error|Traceback|rror:" || true
+          ls -la palermo/palermo4.blend
+      - uses: actions/upload-artifact@v4
+        with: {name: palermo4-p10, path: palermo/palermo4.blend, retention-days: 2, compression-level: 6}

@@ -33,7 +33,14 @@ FINE = os.environ.get('PA_FINE', 'cala8')
 REALE = FINE in ('cala7', 'cala8')      # scena sulla geografia reale (piani 7 e 8)        # 28/11: 'cala' = dalla Cala lungo il Cassaro fino al Palazzo; 'palazzo' = provino 3
 FINE_PALAZZO = FINE == 'palazzo'
 DUR = float(os.environ.get('PA_BATTUTE', '9.2')) * 4 * 60.0 / 108.1 if FINE == 'cala8' else 11 * 4 * 60.0 / 108.1 if FINE == 'cala7' else C4.CALA4_DUR if FINE == 'cala4' else C4.CALA3_DUR if FINE == 'cala3' else C4.CALA2_DUR if FINE == 'cala2' else C4.CALA_DUR if FINE == 'cala' else (C4.PALAZZO_DUR if FINE_PALAZZO else float(os.environ.get('PA_DUR', '20')))
-NF = int(DUR * FPS)
+# 2/12/2026 (piano 10 approvato da Giovanni): arrivo dal mare lungo il Cassaro, giro di 270 gradi attorno alla Cattedrale
+# a 40 m/s e finale sulla bifora del Palazzo dei Normanni; si attiva con PA_PIANO=10 e conserva la scena reale «cala8»
+PIANO10 = os.environ.get('PA_PIANO', '') == '10'
+if PIANO10:
+    os.environ.setdefault('P10_VG', '40')
+    os.environ.setdefault('P10_DUR', '46.1')
+    DUR = float(os.environ['P10_DUR'])
+NF = int(round(DUR * FPS)) if PIANO10 else int(DUR * FPS)
 
 POS = {
     'cattedrale': ((-43.0, 15.0), -90),
@@ -1331,6 +1338,20 @@ def traiettoria_piano(n):
     return dict(nf=t7['nf'], pos=pos, fw=fw, lens=np.asarray(t7['lens'], float), roll=np.zeros(t7['nf']), speed=t7['speed'])
 
 
+def traiettoria_piano10():
+    """traiettoria del piano 10 (riferimento reale a, l del piano 5) portata nel riferimento della scena"""
+    import piano10 as Q10
+    t = Q10.traiettoria(FPS, DUR)
+    xy = S(t['a'], t['l'])
+    pos = np.stack([xy[:, 0], xy[:, 1], t['z']], 1)
+    yaw = t['yaw_al'] + math.radians(ANG_S)
+    p = t['pitch']
+    fw = np.stack([np.cos(p) * np.cos(yaw), np.cos(p) * np.sin(yaw), np.sin(p)], 1)
+    vel = np.gradient(pos, axis=0) * FPS
+    return dict(nf=t['nf'], pos=pos, fw=fw, lens=np.asarray(t['lens'], float), roll=np.zeros(t['nf']),
+                speed=np.linalg.norm(vel, axis=1), dc=t['dc'], tag=t['tag'])
+
+
 def traiettoria_piano7():
     """traiettoria approvata del piano 7 (riferimento reale) portata nel riferimento della scena"""
     import piano7 as Q7
@@ -1348,7 +1369,9 @@ def traiettoria_piano7():
 def traccia():
     global TR
     if TR is None:
-        if FINE == 'cala8':
+        if FINE == 'cala8' and PIANO10:
+            TR = traiettoria_piano10()
+        elif FINE == 'cala8':
             TR = traiettoria_piano(8)
         elif FINE == 'cala7':
             TR = traiettoria_piano7()
