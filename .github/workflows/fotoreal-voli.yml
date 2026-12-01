@@ -1,0 +1,75 @@
+name: fotoreal-voli
+# Voli di Duecento con il metodo del fotorealismo (1/12/2026): Termini, Lucca, volo toscano.
+# Il ramo indicato contiene la scena .blend e i suoi script; lo script di fotorealismo modifica la scena in memoria
+# (forme, vegetazione, trame Poly Haven CC0 scaricate qui sotto) senza toccare camera e percorso, poi rende i fotogrammi
+# con Eevee in software (Mesa). Modo intervallo: ogni parte rende un tratto continuo (file f_####.png).
+# Modo elenco: ogni parte rende i fotogrammi dell'elenco che le spettano (tavole di confronto, argomenti extra per --prima).
+on:
+  workflow_dispatch:
+    inputs:
+      ramo: {description: "ramo con scena e script", default: "fotoreal-termini"}
+      blend: {description: "scena .blend (percorso nel ramo)", default: "termini/termini_volo2.blend"}
+      script: {description: "script di fotorealismo (percorso nel ramo)", default: "termini/scripts/fotoreal.py"}
+      primo: {description: "primo fotogramma", default: "0"}
+      ultimo: {description: "ultimo fotogramma", default: "665"}
+      parti: {description: "parti (JSON)", default: "[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]"}
+      elenco: {description: "fotogrammi singoli separati da virgole (vuoto = intervallo)", default: ""}
+      extra: {description: "argomenti extra dello script (per esempio --prima)", default: ""}
+      ambiente: {description: "variabili d'ambiente KEY=VAL separate da spazi", default: "TE_GEO=reale TE_VARIANTE=T12 T12_ORBITA=1 T12_OFF=35 T12_BACK=120 T12_Z0=99 T12_ZS=200 T12_EST=30 TE_ZOOM_T0=15 TE_ZOOM_T1=20 TE_ZOOM_F=50 TE_SAMPLES=16"}
+      nome: {description: "prefisso degli artefatti", default: "fr"}
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: ${{ fromJSON(inputs.parti) }}
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ inputs.ramo }}"}
+      - name: Librerie grafiche (Mesa) e Xvfb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libegl1 libgl1 libgl1-mesa-dri libglx-mesa0 libxi6 libxkbcommon0 libxkbcommon-x11-0 libsm6 libxrender1 libxxf86vm1 libxfixes3 libxrandr2 libxinerama1 libxcursor1 > /dev/null
+      - uses: actions/cache@v4
+        with: {path: blender, key: blender-4.5.16-linux}
+      - name: Blender 4.5.16
+        run: |
+          if [ ! -x blender/blender ]; then
+            curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz | tar xJ
+            mv blender-4.5.16-linux-x64 blender
+          fi
+      - name: Trame Poly Haven (CC0, 1K)
+        run: |
+          D=$(dirname "${{ inputs.script }}")/ph; mkdir -p $D
+          for t in plastered_stone_wall clay_roof_tiles_02 rustic_stone_wall_02 large_sandstone_blocks aerial_grass_rock aerial_rocks_02 dirt_aerial_02 cobblestone_01 brick_wall_02 red_brick_03 castle_brick_07 roof_tiles stone_wall aerial_beach_01 forrest_ground_01 brown_mud_leaves_01; do
+            for k in diff rough nor_gl; do
+              o=$k; [ $k = nor_gl ] && o=nor
+              [ -f $D/${t}_$o.jpg ] || curl -sfL -o $D/${t}_$o.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$t/${t}_${k}_1k.jpg || rm -f $D/${t}_$o.jpg
+            done
+          done
+          ls $D | wc -l
+      - name: Resa
+        run: |
+          for kv in ${{ inputs.ambiente }}; do export "$kv"; done
+          P=${{ matrix.parte }}; N=$(echo '${{ inputs.parti }}' | python3 -c "import json,sys; print(len(json.load(sys.stdin)))")
+          A=${{ inputs.primo }}; B=${{ inputs.ultimo }}; T=$((B - A + 1))
+          a=$((A + P * T / N)); b=$((A + (P + 1) * T / N - 1))
+          mkdir -p out
+          if [ -n "${{ inputs.elenco }}" ]; then
+            L=$(echo "${{ inputs.elenco }}" | python3 -c "import sys; v=sys.stdin.read().strip().split(','); print(','.join(v[$P::$N]))")
+            [ -n "$L" ] || exit 0
+            ARG="--fotogrammi $L"
+          else
+            ARG="--intervallo $a $b"
+          fi
+          echo "parte $P: $ARG ${{ inputs.extra }}"
+          time xvfb-run -a -s "-screen 0 1280x720x24" blender/blender -b -t 4 "${{ inputs.blend }}" -P "${{ inputs.script }}" -- $ARG --out $PWD/out ${{ inputs.extra }} > out/log.txt 2>&1 || true
+          grep -E "^FR|Error|Traceback|rror:|line [0-9]" out/log.txt | tail -80
+          ls out | wc -l
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ inputs.nome }}-${{ matrix.parte }}", path: out, retention-days: 5, compression-level: 0}
