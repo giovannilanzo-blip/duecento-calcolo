@@ -1,0 +1,49 @@
+name: musica-gioco
+on:
+  workflow_dispatch:
+    inputs:
+      brani:
+        description: "Brani da rendere, in JSON"
+        default: '[1,2,3,4,5,6,7]'
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        brano: ${{ fromJSON(inputs.brani) }}
+    env: {PYTHONUNBUFFERED: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Programmi e librerie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy scipy soundfile librosa mido pyloudnorm
+      - name: Campioni della Versilian Community Sample Library (CC0)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/sgossner/VCSL.git /tmp/vcsl
+          cd /tmp/vcsl
+          git sparse-checkout set --no-cone \
+            "/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib/" \
+            "/Aerophones/Edge-blown Aerophones/Renaissance Organ/8'/" \
+            "/Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/" \
+            "/Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow/" \
+            "/Chordophones/Composite Chordophones/Folk Harp/" \
+            "/Chordophones/Composite Chordophones/Strumstick/" \
+            "/Idiophones/Struck Idiophones/Hand Chimes/" \
+            "/Membranophones/Struck Membranophones/Frame Drum/"
+          du -sh /tmp/vcsl
+      - name: Composizione e resa
+        run: python musica-gioco/brani.py --vcsl /tmp/vcsl --brano ${{ matrix.brano }} --out out
+      - name: Misure
+        run: python musica-gioco/misura.py out/*.mp3 out/*.ogg | tee "out/misure-${{ matrix.brano }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "musica-gioco-${{ matrix.brano }}", path: out, retention-days: 7}
