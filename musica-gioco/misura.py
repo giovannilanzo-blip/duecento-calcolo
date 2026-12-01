@@ -31,7 +31,7 @@ def analizza(f):
     attivo = db[db > db.max() - 30]
     out['livello_3s_max_dB'] = round(float(db.max()), 1)
     out['livello_3s_p10_dB'] = round(float(np.percentile(attivo, 10)), 1)
-    out['salto_max_dB_in_1s'] = round(float(np.max(np.abs(np.diff(db)))), 1)
+    out['salto_max_dB_in_1s'] = round(float(np.max(np.abs(np.diff(db[8:-10])))), 1)   # esclusi entrata e uscita sfumate
     # spettro
     S = np.abs(librosa.stft(y, n_fft=4096, hop_length=2048)) ** 2
     fr = librosa.fft_frequencies(sr=sr, n_fft=4096)

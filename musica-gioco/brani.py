@@ -493,14 +493,14 @@ def allunga_piano(br, piano):
 # ------------------------------------------------------------------ resa
 STRUMENTI = {   # nome: (cartella, tipo, coda in s, panoramica, mandata di riverbero, livello RMS dBFS)
     'rec_sop': ('Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain', 'sus', .12, .25, .40, -24),
-    'rec_alto': ('Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib', 'sus', .14, -.15, .40, -21),
-    'rec_ten': ('Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib', 'sus', .16, .10, .40, -21),
-    'rec_bass': ('Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib', 'sus', .18, -.25, .38, -23),
-    'bpsal': ('Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow', 'sus', .45, .20, .42, -22),
+    'rec_alto': ('Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib', 'sus', .14, -.15, .40, -23),
+    'rec_ten': ('Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/SusVib', 'sus', .16, .10, .40, -23),
+    'rec_bass': ('Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/SusVib', 'sus', .18, -.25, .38, -24),
+    'bpsal': ('Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow', 'sus', .45, .20, .42, -25),
     'organ': ("Aerophones/Edge-blown Aerophones/Renaissance Organ/8'", 'sus', 1.0, 0.0, .45, -29),
-    'psal': ('Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck', 'pizz', 1.8, .35, .36, -24),
-    'harp': ('Chordophones/Composite Chordophones/Folk Harp', 'pizz', 2.6, -.40, .38, -25),
-    'lute': ('Chordophones/Composite Chordophones/Strumstick/Finger', 'pizz', 1.4, .12, .32, -27),
+    'psal': ('Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck', 'pizz', 1.8, .35, .36, -25),
+    'harp': ('Chordophones/Composite Chordophones/Folk Harp', 'pizz', 2.6, -.40, .38, -24),
+    'lute': ('Chordophones/Composite Chordophones/Strumstick/Finger', 'pizz', 1.4, .12, .32, -26),
     'chime': ('Idiophones/Struck Idiophones/Hand Chimes', 'campana', 5.0, .05, .5, -31),
 }
 PERC = {
@@ -509,6 +509,8 @@ PERC = {
     'frM': ('Membranophones/Struck Membranophones/Frame Drum', r'HDrumL_HitMuted', -.05, .28),
 }
 LIV_TAMBURO = -31
+# passa-basso per strumento (Hz): il salterio ad arco registrato ha molto fruscio d'arco sopra i 4 kHz
+FILTRO = {'bpsal': 2600, 'psal': 4500, 'rec_sop': 5500, 'rec_alto': 7000, 'lute': 6000, 'chime': 5000}
 
 
 def allunga(y, L, rng):
@@ -627,6 +629,9 @@ def main():
             x = SG.rendi_perc(a.vcsl, nome, [e[:5] for e in evu], N)
             pan, rev = PERC[nome][2], PERC[nome][3]
             liv = LIV_TAMBURO + (4 if br.nome == 'battaglia' else 0) + (-3 if nome == 'frM' else 0)
+        if nome in FILTRO:
+            sos = butter(2, FILTRO[nome], 'low', fs=SR, output='sos')
+            x = np.stack([sosfiltfilt(sos, x[:, c]) for c in range(2)], axis=1).astype(np.float32)
         g = 10 ** (liv / 20) / SG.rms_attivo(x)
         x = SG.pan_stereo(x * g, pan)
         print('  resa %-8s fatta' % nome, flush=True)
