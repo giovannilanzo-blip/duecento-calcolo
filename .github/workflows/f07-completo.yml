@@ -23,6 +23,9 @@ on:
       scadenza:
         description: "Minuti di sintesi per job, oltre i quali non si comincia un testo nuovo"
         default: "46"
+      seme:
+        description: "Seme della sintesi (1256 come nelle letture approvate; un altro valore per rifare una lettura difettosa)"
+        default: "1256"
       verifica:
         description: "Trascrizione di controllo con Whisper small (si o no)"
         default: "si"
@@ -35,7 +38,7 @@ jobs:
       max-parallel: 20
       matrix:
         lotto: ${{ fromJSON(inputs.lotti) }}
-    env: {HF_HUB_DISABLE_XET: "1"}
+    env: {HF_HUB_DISABLE_XET: "1", SEME: "${{ inputs.seme }}"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

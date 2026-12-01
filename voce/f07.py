@@ -51,7 +51,7 @@ for n, x in enumerate(mio):
         mancanti.append(x["chiave"]); continue
     t0 = time.time(); pezzi = [np.zeros(int(BORDO * SR), np.float32)]
     for k, f in enumerate(frasi(x["lettura"])):
-        torch.manual_seed(1256 + k)
+        torch.manual_seed(int(os.environ.get("SEME", "1256")) + k)   # SEME: altro seme per rifare una lettura difettosa
         with torch.inference_mode():
             w = m.generate(f, language_id="it", audio_prompt_path=RIF, exaggeration=ESAGERAZIONE, cfg_weight=CFG)
         pezzi += [w.squeeze().cpu().numpy().astype(np.float32), np.zeros(int(PAUSA * SR), np.float32)]
