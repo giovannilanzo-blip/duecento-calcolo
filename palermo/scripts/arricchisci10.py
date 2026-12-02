@@ -518,6 +518,9 @@ if __name__ == '__main__':
     os.environ.setdefault('PA_PIANO', '10')
     import scena4 as S4
     trk = np.array(S4.traccia()['pos'])
+    import collections
+    cnt = collections.Counter(o.name.rstrip('0123456789._') for o in sc.objects)
+    log('OGGETTI', ', '.join('%s %d' % kv for kv in sorted(cnt.items())))
     if 'suolo' not in SALTA:
         salda()
     if 'fori' not in SALTA:
