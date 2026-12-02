@@ -1,1 +1,1 @@
-{"etichetta": "p10-foglio2", "fotogrammi": "700,1100,1100", "parti": 3, "toppa": 1, "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.35", "env_parte": {"2": "PA_NOARIA=1"}}
+{"etichetta": "p10-volo", "fotogrammi": "0-1382", "parti": 60, "toppa": 1, "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.35"}
