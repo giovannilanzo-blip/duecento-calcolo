@@ -55,6 +55,17 @@ def libera_cattedrale():
             bm.to_mesh(me); bm.free(); me.update()
             tot += len(via)
             log('cattedrale: %s, %d case tolte attorno alla chiesa' % (o.name, len(via)))
+    # case a corte e altri edifici non istanziati che toccano la fascia libera
+    for o in list(sc.objects):
+        if o.type != 'MESH' or not o.name.startswith(('casa_corte', 'fondaco', 'chiesetta', 'loggia')) or o.hide_render:
+            continue
+        if any(c.name.startswith(('prototipi', 'g_', 'g1_')) for c in o.users_collection):
+            continue
+        cs = [Mi @ (o.matrix_world @ Vector(v)) for v in o.bound_box]
+        cx0 = min(p.x for p in cs); cx1 = max(p.x for p in cs); cy0 = min(p.y for p in cs); cy1 = max(p.y for p in cs)
+        if cx1 > x0 and cx0 < x1 and cy1 > y0 and cy0 < y1:
+            o.hide_render = True; o.hide_viewport = True; tot += 1
+            log('cattedrale: %s nascosta (toccava la fascia libera)' % o.name)
     log('cattedrale: %d edifici istanziati tolti dalla fascia libera attorno ai fianchi e alle absidi' % tot)
 
 
@@ -65,7 +76,7 @@ def alberi_coperti():
     for c in bpy.data.collections:
         if any(o.type == 'ARMATURE' for o in c.objects):
             fig |= {o.name for o in c.objects}
-    obs = [o for o in sc.objects if o.type == 'MESH' and not o.hide_render and not o.name.startswith(('ist_', 'aria', 'taglio'))
+    obs = [o for o in sc.objects if o.type == 'MESH' and not o.hide_render and not o.name.startswith(('ist_', 'aria', 'taglio', 'mare', 'acqua', 'saie', 'nave', 'barca'))
            and o.name not in fig and not o.name.startswith(A.SUOLO_NOMI) and len(o.data.polygons) > 0
            and not any(c.name.startswith(('prototipi', 'g_', 'g1_')) for c in o.users_collection)]
     dg = bpy.context.evaluated_depsgraph_get()
@@ -113,7 +124,29 @@ def nuvole():
             log('cielo: nuvole visibili già poco sopra l\'orizzonte')
 
 
+def puntini_vicini():
+    """il terreno dipinge gli agrumeti lontani come puntini scuri di circa 2 m; dove il terreno affiora in città e vicino
+    alla camera i puntini sembravano buchi neri nel prato: ora svaniscono entro 350-800 m dalla camera"""
+    m = bpy.data.materials.get('terreno_pa2')
+    if m is None:
+        log('terreno: materiale non trovato'); return
+    N, L = m.node_tree.nodes, m.node_tree.links
+    k = 0
+    for nd in list(N):
+        if nd.bl_idname == 'ShaderNodeMath' and nd.operation == 'MULTIPLY' and abs(nd.inputs[1].default_value - 0.85) < 1e-4 and not nd.inputs[1].is_linked:
+            cd = N.new('ShaderNodeCameraData')
+            mr = N.new('ShaderNodeMapRange'); mr.interpolation_type = 'SMOOTHSTEP'
+            mr.inputs['From Min'].default_value = 350.0; mr.inputs['From Max'].default_value = 800.0
+            L.new(cd.outputs['View Distance'], mr.inputs['Value'])
+            mm = N.new('ShaderNodeMath'); mm.operation = 'MULTIPLY'; mm.inputs[1].default_value = 0.85
+            L.new(mr.outputs['Result'], mm.inputs[0])
+            L.new(mm.outputs[0], nd.inputs[1])
+            k += 1
+    log('terreno: puntini degli agrumeti lontani sfumati vicino alla camera (%d nodi)' % k)
+
+
 if __name__ == '__main__':
+    puntini_vicini()
     libera_cattedrale()
     alberi_coperti()
     nuvole()
