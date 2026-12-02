@@ -1,0 +1,121 @@
+# -*- coding: utf-8 -*-
+"""
+Correzioni dopo il foglio di controllo del piano 10 (2/12/2026), sulla scena già arricchita palermo10.blend:
+  - fianco nord e absidi della Cattedrale liberi: le case istanziate che entravano nel muro della navata nord si tolgono
+    (fascia libera di circa 14 m, come una strada attorno alla chiesa);
+  - alberi coperti da superfici di appoggio che la prima fase non conosceva: si riappoggiano sulla superficie visibile;
+  - cielo: più nuvole bianche e azzurro più pieno verso l'orizzonte.
+  blender -b palermo10.blend -P toppa10.py -- <uscita.blend>
+"""
+import sys, os, math
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+argv = sys.argv[sys.argv.index('--') + 1:]
+OUT = argv[0]
+sc = bpy.context.scene
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import arricchisci10 as A
+
+
+def log(*a):
+    print('TOPPA', *a, flush=True)
+
+
+def gruppo(o):
+    return A.gruppo_istanze(o)
+
+
+def libera_cattedrale():
+    c = bpy.data.objects['cattedrale']
+    Mi = c.matrix_world.inverted()
+    sx = c.scale.x; sy = c.scale.y
+    x0, x1 = -20.0 / sx, 30.0 + 20.0 / sx
+    y0, y1 = -30.0, 80.0 + 6.0 + 20.0 / sy
+    tot = 0
+    for o in list(sc.objects):
+        if o.type != 'MESH' or not o.name.startswith('ist_citta_'):
+            continue
+        g = gruppo(o) or ''
+        if not g.startswith(('g_casa', 'g_torre', 'g_chiesa')):
+            continue
+        me = o.data
+        via = []
+        for v in me.vertices:
+            p = Mi @ (o.matrix_world @ v.co)
+            if x0 < p.x < x1 and y0 < p.y < y1:
+                via.append(v.index)
+        if via:
+            import bmesh
+            bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+            bmesh.ops.delete(bm, geom=[bm.verts[i] for i in via], context='VERTS')
+            bm.to_mesh(me); bm.free(); me.update()
+            tot += len(via)
+            log('cattedrale: %s, %d case tolte attorno alla chiesa' % (o.name, len(via)))
+    log('cattedrale: %d edifici istanziati tolti dalla fascia libera attorno ai fianchi e alle absidi' % tot)
+
+
+def alberi_coperti():
+    """per ogni albero: se una superficie di qualunque oggetto non istanziato (escluse case, chiese, monumenti) sta sopra la
+    base dell'albero entro 3 m, l'albero sale su quella superficie"""
+    fig = set()
+    for c in bpy.data.collections:
+        if any(o.type == 'ARMATURE' for o in c.objects):
+            fig |= {o.name for o in c.objects}
+    obs = [o for o in sc.objects if o.type == 'MESH' and not o.hide_render and not o.name.startswith(('ist_', 'aria', 'taglio'))
+           and o.name not in fig and not o.name.startswith(A.SUOLO_NOMI) and len(o.data.polygons) > 0
+           and not any(c.name.startswith(('prototipi', 'g_', 'g1_')) for c in o.users_collection)]
+    dg = bpy.context.evaluated_depsgraph_get()
+    T = []
+    for o in obs:
+        oe = o.evaluated_get(dg); me = oe.to_mesh(); M = np.array(o.matrix_world)
+        co_ = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co_); co_ = co_.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+        T.append((o.name, BVHTree.FromPolygons([Vector(v) for v in co_], [tuple(p.vertices) for p in me.polygons])))
+        oe.to_mesh_clear()
+    per = {}
+    n = 0
+    for o in list(sc.objects):
+        if o.type != 'MESH' or not o.name.startswith('ist_'):
+            continue
+        g = gruppo(o) or ''
+        if not (g.startswith(A.ALBERI) or g.startswith('g1_')):
+            continue
+        me = o.data
+        co = np.zeros(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+        for i in range(len(co)):
+            p = Vector(co[i])
+            best = None
+            chi = None
+            for nm_, t in T:
+                h = t.ray_cast(Vector((p.x, p.y, p.z + 3.0)), Vector((0, 0, -1)), 3.0)
+                if h[0] is not None and h[0].z > p.z + 0.05 and (best is None or h[0].z > best):
+                    best = h[0].z; chi = nm_
+            if best is not None:
+                co[i][2] = best - 0.12; n += 1
+                per[chi] = per.get(chi, 0) + 1
+        me.vertices.foreach_set('co', co.ravel()); me.update()
+    log('alberi: %d alberi riappoggiati su superfici che li coprivano: %s' % (n, ', '.join('%s %d' % kv for kv in sorted(per.items(), key=lambda x: -x[1])[:25])))
+
+
+def nuvole():
+    w = sc.world; nt = w.node_tree
+    for nd in nt.nodes:
+        if nd.bl_idname == 'ShaderNodeValToRGB':
+            el = nd.color_ramp.elements
+            if len(el) == 2 and abs(el[0].position - 0.62) < 1e-3:
+                el[0].position = float(os.environ.get('PA_NUV0', '0.53')); el[1].position = float(os.environ.get('PA_NUV1', '0.70'))
+                log('cielo: soglia delle nuvole da 0,62-0,78 a %.2f-%.2f' % (el[0].position, el[1].position))
+        if nd.bl_idname == 'ShaderNodeMapRange' and abs(nd.inputs['From Max'].default_value - 0.10) < 1e-3:
+            nd.inputs['From Max'].default_value = 0.05
+            log('cielo: nuvole visibili già poco sopra l\'orizzonte')
+
+
+if __name__ == '__main__':
+    libera_cattedrale()
+    alberi_coperti()
+    nuvole()
+    bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True, copy=True)
+    log('SALVATO', OUT, os.path.getsize(OUT) // 1048576, 'MB')

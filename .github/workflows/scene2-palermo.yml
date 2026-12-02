@@ -62,10 +62,15 @@ jobs:
       - name: Resa
         run: |
           mkdir -p out
-          L=$(python3 -c "import json; print(json.load(open('palermo/lavoro.json')).get('env',''))")
+          L=$(python3 -c "import json; j=json.load(open('palermo/lavoro.json')); print(j.get('env',''), j.get('env_parte',{}).get('${{ matrix.parte }}',''))")
           export PA_PIANO=10 PA_FINE=cala8 PA_PCT=150 $L
           env | grep '^PA_' | tr '\n' ' '; echo
-          time xvfb-run -a -s "-screen 0 1920x1080x24" blender/blender -b -t 4 dati/palermo10.blend -P palermo/scripts/scena4.py -- --frames ${{ matrix.fotogrammi }} --out $PWD/out 2>&1 | grep -E "RESO|RESI|Error|Traceback|rror:|EEVEE|GPU" | tail -80
+          B=dati/palermo10.blend
+          if [ "$(python3 -c "import json; print(json.load(open('palermo/lavoro.json')).get('toppa', 0))")" = 1 ]; then
+            time xvfb-run -a -s "-screen 0 1920x1080x24" blender/blender -b -t 4 $B -P palermo/scripts/toppa10.py -- $PWD/dati/palermo10b.blend 2>&1 | grep -E "TOPPA|Error|Traceback|rror:" | cut -c1-600
+            B=dati/palermo10b.blend
+          fi
+          time xvfb-run -a -s "-screen 0 1920x1080x24" blender/blender -b -t 4 $B -P palermo/scripts/scena4.py -- --frames ${{ matrix.fotogrammi }} --out $PWD/out 2>&1 | grep -E "RESO|RESI|IMPOSTAZIONI|Error|Traceback|rror:|EEVEE|GPU" | tail -80
           ls out | wc -l
       - uses: actions/upload-artifact@v4
         if: always()

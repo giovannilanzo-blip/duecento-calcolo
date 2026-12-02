@@ -1576,6 +1576,11 @@ def render(out, a=0, b=NF - 1, frames=None):
     setup(1280, 720, 10, rt=os.environ.get('PA_RT', '0') == '1')
     sc.camera = bpy.data.objects['camera']
     set_sun(*SUN_VOLO)
+    # 2/12 (piano 10): prove di costo della resa, volume d'aria spento a richiesta
+    if os.environ.get('PA_NOARIA') == '1' and 'aria_cattedrale' in bpy.data.objects:
+        bpy.data.objects['aria_cattedrale'].hide_render = True
+    print('IMPOSTAZIONI', sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage, 'campioni',
+          sc.eevee.taa_render_samples, 'fps', sc.render.fps, 'sfocatura', sc.render.use_motion_blur, sc.render.motion_blur_shutter, flush=True)
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
     if frames:
