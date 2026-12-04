@@ -1,7 +1,1 @@
-{
- "etichetta": "p10-recupero",
- "fotogrammi": "60,130,200,270,340,410,480,550,620,690,760,830,900,970,1040,1110,1180,1250,1320",
- "parti": 4,
- "toppa": 1,
- "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.35"
-}
+{"etichetta": "p10-mb", "fotogrammi": "0-1382", "parti": 60, "toppa": 1, "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.5"}
