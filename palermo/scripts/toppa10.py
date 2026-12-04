@@ -145,10 +145,26 @@ def puntini_vicini():
     log('terreno: puntini degli agrumeti lontani sfumati vicino alla camera (%d nodi)' % k)
 
 
+def bifora_a_filo():
+    """4/12/2026 (Giovanni): sfarfallio nella bifora del Palazzo dei Normanni. La muratura di chiusura dell'arcata cieca ha la
+    faccia esterna esattamente sul piano della facciata (x locale = 0) e le due superfici si contendono gli stessi pixel; la
+    faccia si porta 2 cm in fuori, una sporgenza invisibile che toglie l'ambiguita' di profondita'."""
+    o = bpy.data.objects.get('bifora')
+    if o is None:
+        log('bifora: oggetto non trovato'); return
+    n = 0
+    for v in o.data.vertices:
+        if abs(v.co.x) < 1e-4:
+            v.co.x = 0.02; n += 1
+    o.data.update()
+    log('bifora: %d vertici della chiusura portati 2 cm fuori dal filo della facciata' % n)
+
+
 if __name__ == '__main__':
     puntini_vicini()
     libera_cattedrale()
     alberi_coperti()
     nuvole()
+    bifora_a_filo()
     bpy.ops.wm.save_as_mainfile(filepath=OUT, compress=True, copy=True)
     log('SALVATO', OUT, os.path.getsize(OUT) // 1048576, 'MB')
