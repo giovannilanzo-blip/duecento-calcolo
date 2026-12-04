@@ -145,6 +145,25 @@ def puntini_vicini():
     log('terreno: puntini degli agrumeti lontani sfumati vicino alla camera (%d nodi)' % k)
 
 
+def nuova_camera():
+    """4/12/2026 sera (Giovanni): volo piu' veloce con il giro a 60 m/s. La camera e' salvata gia' animata nella scena con il
+    percorso lento da 46,1 s; se P10_DUR e' indicato si ricostruisce con piano10 (P10_VG, P10_DUR) e si rifa' la messa a fuoco."""
+    if not os.environ.get('P10_DUR'):
+        return
+    os.environ.setdefault('PA_PIANO', '10'); os.environ.setdefault('PA_FINE', 'cala8')
+    import scena4 as S4
+    old = bpy.data.objects.get('camera')
+    if old is not None:
+        cd = old.data; bpy.data.objects.remove(old, do_unlink=True)
+        if cd is not None and cd.users == 0:
+            bpy.data.cameras.remove(cd)
+    co = S4.build_camera()
+    nf = S4.traccia()['nf']
+    sc.frame_start = 0; sc.frame_end = nf - 1
+    A.fuoco()
+    log('camera: percorso nuovo di %d fotogrammi (giro a %s m/s, %s s)' % (nf, os.environ.get('P10_VG'), os.environ.get('P10_DUR')))
+
+
 def bifora_a_filo():
     """4/12/2026 (Giovanni): sfarfallio nella bifora del Palazzo dei Normanni. La muratura di chiusura dell'arcata cieca ha la
     faccia esterna esattamente sul piano della facciata (x locale = 0) e le due superfici si contendono gli stessi pixel; la
@@ -161,6 +180,7 @@ def bifora_a_filo():
 
 
 if __name__ == '__main__':
+    nuova_camera()
     puntini_vicini()
     libera_cattedrale()
     alberi_coperti()
