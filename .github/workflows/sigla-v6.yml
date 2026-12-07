@@ -1,0 +1,51 @@
+name: sigla-v6
+on:
+  workflow_dispatch:
+jobs:
+  rendi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: {PYTHONUNBUFFERED: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Programmi e librerie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q numpy scipy soundfile librosa pyloudnorm
+      - name: Campioni VCSL (CC0)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/sgossner/VCSL.git /tmp/vcsl
+          cd /tmp/vcsl
+          git sparse-checkout set --no-cone \
+            "/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/SusVib/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/Staccato/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/Sustain/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Staccato/" \
+            "/Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Sustain/" \
+            "/Idiophones/Struck Idiophones/Tubular Bells 1/" \
+            "/Idiophones/Struck Idiophones/Tambourine 1/" \
+            "/Membranophones/Struck Membranophones/Frame Drum/" \
+            "/Membranophones/Struck Membranophones/Snare Drum, Rope Tension/" \
+            "/Membranophones/Struck Membranophones/Bass Drum 2/" \
+            "/Membranophones/Struck Membranophones/Timpani 1/"
+          du -sh /tmp/vcsl
+      - name: Campioni VSCO 2 CE (CC0), solo l'oboe per la ciaramella
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/sgossner/VSCO-2-CE.git /tmp/vsco
+          cd /tmp/vsco
+          git sparse-checkout set --no-cone "/Woodwinds/Oboe/Sus/"
+          du -sh /tmp/vsco
+      - name: Risposte all'impulso della chiesa
+        run: python sigla/v6/ir_sintetica.py /tmp/ir
+      - name: Composizione e resa
+        run: python sigla/v6/componi.py --vcsl /tmp/vcsl --vsco /tmp/vsco --ir /tmp/ir/chiesa_vicina.wav --ir2 /tmp/ir/chiesa_lontana.wav --proposta H --nome "Duecento - sigla v6 fiati e tabor - 52 battute" --out out
+      - name: Verifica della sincronia
+        run: |
+          for w in out/*.wav; do python sigla/v6/verifica.py "$w" "${w%.wav} - colpi.json" | tee "${w%.wav} - verifica.txt"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "sigla-v6", path: out, retention-days: 7}
