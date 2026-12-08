@@ -42,7 +42,7 @@ jobs:
       - name: Risposte all'impulso della chiesa
         run: python sigla/v6/ir_sintetica.py /tmp/ir
       - name: Composizione e resa
-        run: python sigla/v6/componi.py --vcsl /tmp/vcsl --vsco /tmp/vsco --ir /tmp/ir/chiesa_vicina.wav --ir2 /tmp/ir/chiesa_lontana.wav --proposta H --nome "Duecento - sigla v6 fiati e tabor - 52 battute" --out out
+        run: python sigla/v6/componi.py --vcsl /tmp/vcsl --vsco /tmp/vsco --ir /tmp/ir/chiesa_vicina.wav --ir2 /tmp/ir/chiesa_lontana.wav --proposta H --nome "Duecento - sigla v6 fiati e tabor - 51 battute" --out out
       - name: Verifica della sincronia
         run: |
           for w in out/*.wav; do python sigla/v6/verifica.py "$w" "${w%.wav} - colpi.json" | tee "${w%.wav} - verifica.txt"; done
