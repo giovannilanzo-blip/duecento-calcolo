@@ -125,6 +125,66 @@ def traiettoria(fps=30, dur=None):
                 yaw_rate=yaw_rate, dc=dc, az=az, ground=Q8.quota(aa, ll), sc=sc)
 
 
+
+# 8/12/2026 (richieste di Giovanni): «il giro della cattedrale deve essere eseguito alla stessa velocità del tratto rettilineo»,
+# 190 m/s dalla Cala, stessa velocità anche verso il Palazzo; «appena terminato il giro la videocamera rimane sul Palazzo dei
+# Normanni ... quando il Palazzo è in direttrice la videocamera punta già il Palazzo». Stesso percorso, stesse quote, stessa
+# focale e stesso punto finale del montaggio approvato (a = 242 m, prima dello zoom); si attiva con P10_UNIF=1.
+A_FINE = float(os.environ.get('P10_AFINE', '242'))
+
+
+def traiettoria_uniforme(fps=30, dur=None):
+    s, a, l, tg = percorso()
+    sC = s[np.argmax(tg == 1)]; sD = s[np.argmax(tg == 2)]; sE = s[-1]
+    i2 = np.where(tg == 2)[0]
+    iF = i2[np.argmax(a[i2] <= A_FINE)]
+    sF = s[iF]
+    T = dur or sF / float(os.environ.get('P10_V', '190'))
+    nf = int(round(T * fps)); TT = np.arange(nf) / fps
+    st = TT / max(TT[-1], 1e-9) * sF
+    aa = np.interp(st, s, a); ll = np.interp(st, s, l); tt = np.interp(st, s, tg).round().astype(int)
+    z = Z_VOLO + (Z_GIRO - Z_VOLO) * ss5((st - (sC - 300.0)) / 300.0)
+    z = z + (Z_FIN + 4.0 - Z_GIRO) * ss5((st - sD - 150.0) / (sE - sD - 150.0))
+    hs = np.unwrap(np.arctan2(np.gradient(l), np.gradient(a)))
+    hh = np.interp(st, s, hs)
+    ang_c = np.unwrap(np.arctan2(C[1] - ll, C[0] - aa))
+    ang_f = np.unwrap(np.arctan2(FIN[1] - ll, FIN[0] - aa))
+    dc = np.hypot(C[0] - aa, C[1] - ll)
+    w_c = ss5((st - (sC - 480.0)) / 480.0)
+    # direttrice: ultimo istante del giro in cui la Cattedrale e il Palazzo stanno sulla stessa linea di vista
+    dd = (ang_c - ang_f + np.pi) % (2 * np.pi) - np.pi
+    cand = np.where((tt == 1) & (np.abs(dd) < np.radians(25)))[0]
+    k = cand[np.argmin(np.abs(dd[cand]))] if len(cand) else int(np.argmax(tt == 2))
+    ang_f = ang_f + 2 * np.pi * np.round((ang_c[k] - ang_f[k]) / (2 * np.pi))
+    ycat = hh + ((ang_c - hh + np.pi) % (2 * np.pi) - np.pi) * w_c
+    ycat = np.unwrap(ycat)
+    ycat = ycat + 2 * np.pi * np.round((ang_c[k] - ycat[k]) / (2 * np.pi))
+    yaw = np.where(np.arange(nf) < k, ycat, ang_f)
+    yaw = yaw - (yaw[k] - ycat[k]) * (np.arange(nf) >= k)        # nessun salto nel passaggio
+    pit_c = np.arctan2(MIRA_Z - z, dc)
+    pit_f = np.arctan2(Z_FIN - z, np.hypot(FIN[0] - aa, FIN[1] - ll))
+    pitch = math.radians(-6.0) + (np.clip(pit_c, math.radians(-24), math.radians(-6)) - math.radians(-6.0)) * w_c
+    pk = pitch[k]
+    wp = ss((np.arange(nf) - k) / max(nf - 1 - k, 1))                 # inclinazione raccordata lentamente fino al Palazzo
+    pitch = np.where(np.arange(nf) < k, pitch, pk + (np.clip(pit_f, math.radians(-25), math.radians(5)) - pk) * wp)
+    sig = 0.15 * fps
+    kk = np.arange(-int(3 * sig), int(3 * sig) + 1); gk = np.exp(-0.5 * (kk / sig) ** 2); gk /= gk.sum()
+    liscia = lambda x: np.convolve(np.pad(x, len(kk) // 2, mode='edge'), gk, mode='valid')
+    yaw = liscia(yaw); pitch = liscia(pitch)
+    lens = np.full(nf, 35.0)
+    xy = P.al2xy(aa, ll)
+    pos = np.stack([xy[:, 0], xy[:, 1], z], 1)
+    speed = np.linalg.norm(np.gradient(pos, axis=0) * fps, axis=1)
+    rel = np.degrees(np.abs((yaw - hh + np.pi) % (2 * np.pi) - np.pi))
+    yaw_rate = np.degrees(np.abs(np.gradient(yaw))) * fps
+    az = np.degrees(np.arctan2(ll - C[1], aa - C[0])) - ASSE
+    return dict(nf=nf, T=TT, a=aa, l=ll, z=z, yaw_al=yaw, pitch=pitch, lens=lens, speed=speed, rel=rel, tag=tt, dur=T,
+                yaw_rate=yaw_rate, dc=dc, az=az, ground=Q8.quota(aa, ll), sc=1.0, k_dir=k)
+
+
+if os.environ.get('P10_UNIF') == '1':
+    traiettoria = traiettoria_uniforme
+
 if __name__ == '__main__':
     tr = traiettoria()
     print('ingresso %.1f, uscita %.1f gradi; durata %.2f s = %.2f battute; scala %.3f' % (B_IN, B_OUT, tr['dur'], tr['dur'] / BAT, tr['sc']))
