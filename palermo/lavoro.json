@@ -1,1 +1,1 @@
-{"etichetta": "p10-uniforme-grezzo", "fotogrammi": "0-434", "parti": 30, "toppa": 1, "env": "PA_SAMPLES=4 PA_SHRES=0.75 PA_SHUTTER=0.5 PA_PCT=75 P10_UNIF=1 P10_DUR=14.489473684210527"}
+{"etichetta": "p10-dolce-grezzo", "fotogrammi": "0-434", "parti": 30, "toppa": 1, "env": "PA_SAMPLES=4 PA_SHRES=0.75 PA_SHUTTER=0.5 PA_PCT=75 P10_UNIF=1 P10_DUR=14.489473684210527 P10_DOLCE=3"}

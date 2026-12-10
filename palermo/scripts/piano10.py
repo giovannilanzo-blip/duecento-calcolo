@@ -159,14 +159,30 @@ def traiettoria_uniforme(fps=30, dur=None):
     ycat = hh + ((ang_c - hh + np.pi) % (2 * np.pi) - np.pi) * w_c
     ycat = np.unwrap(ycat)
     ycat = ycat + 2 * np.pi * np.round((ang_c[k] - ycat[k]) / (2 * np.pi))
-    yaw = np.where(np.arange(nf) < k, ycat, ang_f)
-    yaw = yaw - (yaw[k] - ycat[k]) * (np.arange(nf) >= k)        # nessun salto nel passaggio
+    if os.environ.get('P10_DOLCE'):
+        # 10/12/2026 (Giovanni): passaggio Cattedrale-Palazzo addolcito; la rotazione rallenta gradualmente in P10_DOLCE secondi
+        # centrati sulla direttrice, poi la camera resta sul Palazzo
+        hw = float(os.environ['P10_DOLCE']) * fps / 2; kc = k
+        n_ = np.arange(nf); wy = ss5((n_ - (kc - hw)) / (2 * hw))
+        r = np.gradient(ycat) * (1 - wy) + np.gradient(ang_f) * wy             # velocità di rotazione raccordata, senza strappi
+        yaw = ycat[0] + np.concatenate([[0], np.cumsum((r[1:] + r[:-1]) / 2)])
+        j1 = int(min(nf - 1, round(kc + hw)))
+        yaw = yaw + (ang_f[j1] - yaw[j1]) * ss5((n_ - (kc - hw)) / (2 * hw))      # piccolo errore residuo distribuito nella finestra
+        yaw = np.where(n_ >= j1, ang_f, yaw)
+    else:
+        wy = None
+        yaw = np.where(np.arange(nf) < k, ycat, ang_f)
+        yaw = yaw - (yaw[k] - ycat[k]) * (np.arange(nf) >= k)        # nessun salto nel passaggio
     pit_c = np.arctan2(MIRA_Z - z, dc)
     pit_f = np.arctan2(Z_FIN - z, np.hypot(FIN[0] - aa, FIN[1] - ll))
     pitch = math.radians(-6.0) + (np.clip(pit_c, math.radians(-24), math.radians(-6)) - math.radians(-6.0)) * w_c
     pk = pitch[k]
     wp = ss((np.arange(nf) - k) / max(nf - 1 - k, 1))                 # inclinazione raccordata lentamente fino al Palazzo
-    pitch = np.where(np.arange(nf) < k, pitch, pk + (np.clip(pit_f, math.radians(-25), math.radians(5)) - pk) * wp)
+    if wy is not None:
+        wp = ss5((np.arange(nf) - (kc - hw)) / max(nf - 1 - (kc - hw), 1))
+        pitch = pitch + (np.clip(pit_f, math.radians(-25), math.radians(5)) - pitch) * wp
+    else:
+        pitch = np.where(np.arange(nf) < k, pitch, pk + (np.clip(pit_f, math.radians(-25), math.radians(5)) - pk) * wp)
     sig = 0.15 * fps
     kk = np.arange(-int(3 * sig), int(3 * sig) + 1); gk = np.exp(-0.5 * (kk / sig) ** 2); gk /= gk.sum()
     liscia = lambda x: np.convolve(np.pad(x, len(kk) // 2, mode='edge'), gk, mode='valid')
