@@ -12,6 +12,10 @@ import piano8 as Q8
 
 BAT = P.BAT
 S0 = np.array([float(os.environ.get('P10_A0', '2000')), 45.0])     # partenza sul mare, come nel volo approvato
+# 10/12/2026 (Giovanni): «deve partire dalla Cala». Con P10_L0 la partenza si porta sopra l'imboccatura della Cala (a = P10_A0,
+# l = P10_L0); la retta verso il giro della Cattedrale si ricalcola con lo stesso criterio (tangente al giro, nessuna controcurva).
+if os.environ.get('P10_L0'):
+    S0 = np.array([float(os.environ.get('P10_A0', '1900')), float(os.environ['P10_L0'])])
 C = np.array([372.0, 84.0])
 ASSE = 7.1
 R = 165.0
@@ -176,6 +180,12 @@ def traiettoria_uniforme(fps=30, dur=None):
     pit_c = np.arctan2(MIRA_Z - z, dc)
     pit_f = np.arctan2(Z_FIN - z, np.hypot(FIN[0] - aa, FIN[1] - ll))
     pitch = math.radians(-6.0) + (np.clip(pit_c, math.radians(-24), math.radians(-6)) - math.radians(-6.0)) * w_c
+    if os.environ.get('P10_L0'):
+        # sulla Cala la camera guarda in basso lo specchio d'acqua e le navi, poi si solleva gradualmente sul Cassaro
+        p0 = math.radians(float(os.environ.get('P10_CALA_P', '-22'))); t1 = float(os.environ.get('P10_CALA_T1', '0.8'))
+        t2 = float(os.environ.get('P10_CALA_T2', '2.4'))
+        wk = 1.0 - ss5((TT - t1) / t2)
+        pitch = pitch + (p0 - pitch) * wk
     pk = pitch[k]
     wp = ss((np.arange(nf) - k) / max(nf - 1 - k, 1))                 # inclinazione raccordata lentamente fino al Palazzo
     if wy is not None:
