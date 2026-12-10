@@ -1,1 +1,1 @@
-{"etichetta": "p21-finale", "fotogrammi": "0-419", "parti": 30, "toppa": 1, "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.5 P10_UNIF=1 P10_DUR=13.986842105263158 P10_DOLCE=3 P10_A0=1900 P10_L0=140"}
+{"etichetta": "luce-tavola", "fotogrammi": "150,380", "parti": 2, "toppa": 1, "env": "PA_SAMPLES=10 PA_SHRES=0.75 PA_SHUTTER=0.5 P10_UNIF=1 P10_DUR=13.986842105263158 P10_DOLCE=3 P10_A0=1900 P10_L0=140 PR_LUCE=1"}

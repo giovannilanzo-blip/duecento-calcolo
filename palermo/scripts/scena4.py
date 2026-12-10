@@ -1582,6 +1582,8 @@ def render(out, a=0, b=NF - 1, frames=None):
     print('IMPOSTAZIONI', sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage, 'campioni',
           sc.eevee.taa_render_samples, 'fps', sc.render.fps, 'sfocatura', sc.render.use_motion_blur, sc.render.motion_blur_shutter, flush=True)
     os.makedirs(out, exist_ok=True)
+    import sys as _sl; _sl.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # 10/12: luce e materiali (PR_LUCE o luce_attiva.txt)
+    import luce_materiali; luce_materiali.migliora(bpy.context.scene, lambda *a: print('RESO IMPOSTAZIONI', *a, flush=True))
     t0 = time.time()
     if frames:
         for f in frames:
