@@ -29,9 +29,9 @@ def _imposta(obj, k, v, log, fatti):
 
 def motore(sc, log):
     ee = sc.eevee; fatti = []
-    _imposta(ee, 'taa_render_samples', max(ee.taa_render_samples, int(_env('PR_LUCE_SAMPLES', '32'))), log, fatti)
+    _imposta(ee, 'taa_render_samples', max(ee.taa_render_samples, int(_env('PR_LUCE_SAMPLES', '24'))), log, fatti)
     # luce rimbalzata e riflessi tracciati
-    _imposta(ee, 'use_raytracing', True, log, fatti)
+    _imposta(ee, 'use_raytracing', os.environ.get('PR_LUCE_RT', '1') == '1', log, fatti)
     _imposta(ee, 'ray_tracing_method', 'SCREEN', log, fatti)
     rto = getattr(ee, 'ray_tracing_options', None)
     if rto is not None:
@@ -53,6 +53,9 @@ def motore(sc, log):
     _imposta(ee, 'shadow_ray_count', int(_env('PR_LUCE_OMBRE_RAGGI', '3')), log, fatti)
     _imposta(ee, 'shadow_step_count', int(_env('PR_LUCE_OMBRE_PASSI', '12')), log, fatti)
     _imposta(ee, 'shadow_resolution_scale', _env('PR_LUCE_OMBRE_RIS', '1.0'), log, fatti)
+    esp = _env('PR_LUCE_ESP', '0')
+    if esp:
+        sc.view_settings.exposure = sc.view_settings.exposure + esp; fatti.append('esposizione %+.2f' % esp)
     log('luce: motore %s' % ', '.join(fatti))
 
 
@@ -107,7 +110,7 @@ def _salta(m, p):
 
 
 def materiali(log):
-    ao_dist = _env('PR_LUCE_AO_DIST', '0.6'); ao_forza = _env('PR_LUCE_AO', '0.45')
+    ao_dist = _env('PR_LUCE_AO_DIST', '0.6'); ao_forza = _env('PR_LUCE_AO', '0.0')   # 10/12 sera: spenta, scuriva le immagini e rallentava molto la resa; l'occlusione resta quella dell'illuminazione globale
     bump = _env('PR_LUCE_RILIEVO', '0.12'); ruv = _env('PR_LUCE_RUV', '0.18'); scala = _env('PR_LUCE_SCALA', '6.0')
     fatti = saltati = 0
     for m in bpy.data.materials:
@@ -120,23 +123,26 @@ def materiali(log):
         x, y = p.location.x - 500, p.location.y
         # occlusione di contatto moltiplicata sul colore: scurisce angoli, fughe e zone di contatto
         bc = p.inputs['Base Color']
-        ao = N.new('ShaderNodeAmbientOcclusion'); ao.location = (x - 300, y + 200); ao.inputs['Distance'].default_value = ao_dist
-        try:
-            ao.samples = 8; ao.only_local = False
-        except Exception:
-            pass
-        mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.location = (x, y + 200)
-        mx.inputs['Factor'].default_value = ao_forza
-        if bc.is_linked:
-            L.new(bc.links[0].from_socket, mx.inputs['A'])
-        else:
-            mx.inputs['A'].default_value = bc.default_value
-        L.new(ao.outputs['AO'], mx.inputs['B'])
-        L.new(mx.outputs['Result'], bc)
+        if ao_forza <= 0:
+            bc = None
+        if bc is not None:
+          ao = N.new('ShaderNodeAmbientOcclusion'); ao.location = (x - 300, y + 200); ao.inputs['Distance'].default_value = ao_dist
+          try:
+              ao.samples = 8; ao.only_local = False
+          except Exception:
+              pass
+          mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.location = (x, y + 200)
+          mx.inputs['Factor'].default_value = ao_forza
+          if bc.is_linked:
+              L.new(bc.links[0].from_socket, mx.inputs['A'])
+          else:
+              mx.inputs['A'].default_value = bc.default_value
+          L.new(ao.outputs['AO'], mx.inputs['B'])
+          L.new(mx.outputs['Result'], bc)
         # ruvidità variabile e rilievo fine, solo se il materiale non ha già una trama di rilievo
         tc = N.new('ShaderNodeTexCoord'); tc.location = (x - 900, y - 200)
         nz = N.new('ShaderNodeTexNoise'); nz.location = (x - 700, y - 200)
-        nz.inputs['Scale'].default_value = scala; nz.inputs['Detail'].default_value = 8.0; nz.inputs['Roughness'].default_value = 0.6
+        nz.inputs['Scale'].default_value = scala; nz.inputs['Detail'].default_value = 4.0; nz.inputs['Roughness'].default_value = 0.6
         L.new(tc.outputs['Object'], nz.inputs['Vector'])
         r = p.inputs['Roughness']
         if not r.is_linked:
@@ -155,7 +161,12 @@ def materiali(log):
 
 
 def migliora(sc, log):
-    attiva = os.environ.get('PR_LUCE') == '1' or os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'luce_attiva.txt'))
+    fa = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'luce_attiva.txt')
+    if os.path.exists(fa):   # il file può contenere righe CHIAVE=VALORE, usate come variabili PR_LUCE_*
+        for riga in open(fa, encoding='utf-8'):
+            if '=' in riga and riga.strip().startswith('PR_'):
+                k, v = riga.strip().split('=', 1); os.environ.setdefault(k, v)
+    attiva = os.environ.get('PR_LUCE') == '1' or os.path.exists(fa)
     if not attiva:
         return False
     motore(sc, log)
